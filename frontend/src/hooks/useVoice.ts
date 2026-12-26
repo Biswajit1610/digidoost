@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import i18n from '../i18n';
 import { fetchWithAuth } from '../services/api';
+import {
+  playBuiltinToneOnce,
+  startSelectedAlarmLoop,
+  stopSelectedAlarmLoop,
+  unlockAlarmAudioCtx,
+} from '../utils/alarmAudio';
 
 interface SpeechRecognitionAlternative {
   transcript: string;
@@ -38,8 +44,6 @@ interface WindowWithSpeech extends Window {
 
 export type VoiceGender = 'female' | 'male';
 
-let activeAlarmTimer: ReturnType<typeof setInterval> | null = null;
-let sharedAudioCtx: AudioContext | null = null;
 let activeTtsAudio: HTMLAudioElement | null = null;
 let activeTtsBlobUrl: string | null = null;
 
@@ -62,65 +66,20 @@ function stopGlobalTtsAudio() {
   }
 }
 
-function getSharedAudioCtx(): AudioContext | null {
-  try {
-    const AudioCtx = window.AudioContext || (window as WindowWithSpeech).webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
-      sharedAudioCtx = new AudioCtx();
-    }
-    if (sharedAudioCtx.state === 'suspended') {
-      void sharedAudioCtx.resume().catch(() => undefined);
-    }
-    return sharedAudioCtx;
-  } catch {
-    return null;
-  }
-}
-
 export function unlockAlarmAudio() {
-  const ctx = getSharedAudioCtx();
-  if (ctx && ctx.state === 'suspended') {
-    void ctx.resume().catch(() => undefined);
-  }
+  unlockAlarmAudioCtx();
 }
 
 export function playNotificationChime() {
-  try {
-    const ctx = getSharedAudioCtx();
-    if (!ctx) return;
-    const notes = [659.25, 783.99, 1046.5, 1318.5];
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.13);
-      gain.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + idx * 0.13 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.13 + 0.34);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + idx * 0.13);
-      osc.stop(ctx.currentTime + idx * 0.13 + 0.36);
-    });
-  } catch {
-    // autoplay fallback
-  }
+  playBuiltinToneOnce('chime');
 }
 
 export function startAlarmRingtoneLoop() {
-  stopAlarmRingtoneLoop();
-  playNotificationChime();
-  activeAlarmTimer = setInterval(() => {
-    playNotificationChime();
-  }, 2400);
+  startSelectedAlarmLoop();
 }
 
 export function stopAlarmRingtoneLoop() {
-  if (activeAlarmTimer) {
-    clearInterval(activeAlarmTimer);
-    activeAlarmTimer = null;
-  }
+  stopSelectedAlarmLoop();
 }
 
 // Removes overlapping/duplicated consecutive phrases safely for Bengali, Hindi & English dictation

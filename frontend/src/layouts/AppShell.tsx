@@ -12,7 +12,6 @@ import {
   CheckSquare,
   Clock,
   CreditCard,
-  Download,
   Footprints,
   HandCoins,
   HeartHandshake,
@@ -45,6 +44,8 @@ import { playNotificationChime, unlockAlarmAudio } from '../hooks/useVoice';
 import { LiveReminderMonitor } from '../components/reminders/LiveReminderMonitor';
 import { CommandPalette } from '../components/ui/CommandPalette';
 import { QuickVoicePaFab } from '../components/companion/QuickVoicePaFab';
+import { InstallAppPrompt } from '../components/ui/InstallAppPrompt';
+import { MobileSetupModal, shouldAutoShowMobileSetup } from '../components/mobile/MobileAccessPanel';
 import { useMobileCapabilities } from '../hooks/useMobileCapabilities';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -58,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSetupOpen, setMobileSetupOpen] = useState(() => shouldAutoShowMobileSetup());
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifFilter, setNotifFilter] = useState<'unread' | 'all'>('unread');
   const [commandOpen, setCommandOpen] = useState(false);
@@ -84,8 +86,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     toggleTheme();
     void api.patch('/users/preferences', { theme: next }).catch(() => undefined);
   };
-
-  const [installDismissed, setInstallDismissed] = useState(() => sessionStorage.getItem('dd_install_dismissed') === '1');
 
   const handleEnableNotifications = async () => {
     unlockAlarmAudio();
@@ -305,11 +305,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="mt-5 space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-700">
-        {caps.canInstall && (
-          <button type="button" onClick={() => void caps.promptInstall()} className="ui-btn-primary w-full py-2 text-xs">
-            <Download className="h-4 w-4" /> {t('common.installApp')}
-          </button>
-        )}
+        {!caps.isStandalone && <InstallAppPrompt variant="button" />}
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            setMobileSetupOpen(true);
+          }}
+          className="ui-btn-secondary w-full py-2 text-xs lg:hidden"
+        >
+          <Smartphone className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+          {lang === 'bn' ? 'ফোন অ্যাক্সেস ও রিংটোন' : lang === 'hi' ? 'फोन एक्सेस और रिंगटोन' : 'Phone Access & Ringtone'}
+        </button>
 
         <div className="app-subcard flex items-center justify-between px-3 py-2">
           <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
@@ -566,29 +574,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 overflow-x-clip px-3.5 py-4 sm:p-6">
-          {caps.canInstall && !caps.isStandalone && !installDismissed && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-300 bg-gradient-to-r from-indigo-600/10 to-teal-600/10 px-4 py-2.5 text-xs dark:border-indigo-700">
-              <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                <Download className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                <span>Install Digidoost as a Web App on your phone or desktop for faster launch &amp; full-screen mode.</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => void caps.promptInstall()} className="ui-btn-primary py-1.5 text-[11px]">
-                  Install App
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sessionStorage.setItem('dd_install_dismissed', '1');
-                    setInstallDismissed(true);
-                  }}
-                  aria-label="Dismiss install banner"
-                  className="rounded-lg p-1 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
+          {!caps.isStandalone && (
+            <InstallAppPrompt variant="banner" sessionDismissKey="dd_install_dismissed" />
           )}
           {ent?.isReadOnly && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 dark:border-rose-800 dark:bg-rose-950/70 dark:text-rose-200">
@@ -662,6 +649,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <LiveReminderMonitor />
+      <MobileSetupModal open={mobileSetupOpen} onClose={() => setMobileSetupOpen(false)} />
       {location.pathname !== '/chat' && <QuickVoicePaFab />}
       <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
     </div>

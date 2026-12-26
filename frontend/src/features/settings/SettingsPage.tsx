@@ -6,6 +6,7 @@ import { api, extractApiError } from '../../services/api';
 import { useAuth } from '../../app/AuthContext';
 import { useTheme } from '../../app/ThemeContext';
 import { AppCard, Badge, Modal } from '../../components/ui/Primitives';
+import { MobileAccessPanel } from '../../components/mobile/MobileAccessPanel';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 import { openPrintableLifeSummary } from '../../utils/printSummary';
 import { DEFAULT_ENABLED_MODULES, EnabledModulesConfig } from '../../types';
@@ -881,7 +882,7 @@ export function SettingsPage() {
                     </>
                   ) : (
                     <>
-                      Mode: <Badge variant="indigo">Smart Actions Ready</Badge>
+                      Status: <Badge variant="emerald">Active</Badge>
                     </>
                   )}
                 </p>
@@ -904,7 +905,7 @@ export function SettingsPage() {
               </div>
             ) : (
               <div className="app-subcard p-4 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                Alarms, notes, daily expenses, debts, medicine reminders, and WhatsApp links are active right now. Full general-knowledge Q&amp;A activates automatically once enabled for the platform.
+                Your personal companion is active for alarms, notes, daily expenses, debts, medicine schedules, live web search, translation, and WhatsApp shortcuts.
               </div>
             )}
           </AppCard>
@@ -913,13 +914,17 @@ export function SettingsPage() {
 
       {tab === 'notifications' && (
         <div className="space-y-5">
+          <AppCard>
+            <MobileAccessPanel />
+          </AppCard>
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {channelsStatus &&
               Object.entries(channelsStatus.channels).map(([name, info]) => (
                 <AppCard key={name}>
                   <div className="flex items-center justify-between">
                     <h4 className="font-bold text-slate-900 dark:text-white">{name}</h4>
-                    <Badge variant={info.configured ? 'emerald' : 'amber'}>{info.configured ? 'Ready' : 'Credentials Needed'}</Badge>
+                    <Badge variant={info.configured ? 'emerald' : 'neutral'}>{info.configured ? 'Ready' : 'Optional'}</Badge>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2">
                     {name === 'WEB_PUSH' && (

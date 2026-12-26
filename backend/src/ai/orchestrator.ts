@@ -488,19 +488,19 @@ async function executeLocalCompanionIntelligence(params: {
 
   if (lang === 'en') {
     return {
-      reply: `I'm **${params.assistantName}**. Right now, **smart actions** (alarms, expenses, debts, tasks & WhatsApp links) are active — general knowledge Q&A turns on automatically as soon as live AI is enabled on this platform.\n\nTry:\n- ⏰ \`Set alarm at 6 AM tomorrow\`\n- 📲 \`Message a friend on WhatsApp saying see you tomorrow\`\n- 💰 \`Spent 50 on groceries today\`\n- 🤝 \`Lent 500 to a friend\`` + hintBanner,
+      reply: `I'm **${params.assistantName}**, your everyday companion! I can set alarms & reminders, track expenses & debts, save notes, open WhatsApp shortcuts, translate between Bengali/Hindi/English, and search the web.\n\nTry saying:\n- ⏰ \`Set alarm in 10 minutes\`\n- 📲 \`Message a friend on WhatsApp saying see you tomorrow\`\n- 💰 \`Spent 50 on groceries today\`\n- 🌐 \`Translate good morning to Bengali\`` + hintBanner,
       toolOutcomes: outcomes,
     };
   }
   if (lang === 'hi') {
     return {
-      reply: `मैं **${params.assistantName}** हूँ। अभी **स्मार्ट एक्शन** (अलार्म, खर्च, उधार, कार्य व व्हाट्सएप लिंक) सक्रिय हैं — सामान्य प्रश्नों (जैसे जीके या चैट) के उत्तर तब स्वतः चालू होंगे जब इस प्लेटफॉर्म पर लाइव AI सक्षम होगा।\n\nयह आज़माएँ:\n- ⏰ \`सुबह 6 बजे अलार्म लगा दो\`\n- 💰 \`आज 50 रुपये खर्च हुए\`` + hintBanner,
+      reply: `मैं **${params.assistantName}** हूँ, आपका रोज़मर्रा का साथी! मैं अलार्म और रिमाइंडर लगा सकता हूँ, खर्च व उधार जोड़ सकता हूँ, नोट्स सहेज सकता हूँ, व्हाट्सएप शॉर्टकट खोल सकता हूँ, अनुवाद कर सकता हूँ और वेब पर जानकारी खोज सकता हूँ।\n\nयह आज़माएँ:\n- ⏰ \`10 मिनट बाद अलार्म लगा दो\`\n- 💰 \`आज 50 रुपये खर्च हुए\`\n- 🌐 \`Good morning हिंदी में अनुवाद करो\`` + hintBanner,
       toolOutcomes: outcomes,
     };
   }
 
   return {
-    reply: `আমি **${params.assistantName}**। এই মুহূর্তে **স্মার্ট অ্যাকশন** (অ্যালার্ম, খরচ, দেনা-পাওনা, কাজ ও WhatsApp লিঙ্ক) চালু আছে। সাধারণ প্রশ্নের উত্তর (যেমন: *"ভারতের প্রধানমন্ত্রীর নাম কি?"*) লাইভ AI সংযোগ সক্রিয় হলেই অটোমেটিক চালু হয়ে যাবে!\n\nএখন সরাসরি বলতে পারেন:\n- ⏰ \`সকাল ছটায় অ্যালার্ম দিয়ে দাও\`\n- 📲 \`বন্ধুকে হোয়াটসঅ্যাপ করো কাল দেখা হবে\`\n- 💰 \`আজকে ৫০ টাকা খরচ হয়েছে চাল কিনতে\`` + hintBanner,
+    reply: `আমি **${params.assistantName}**, আপনার প্রতিদিনের ডিজিটাল বন্ধু! আমি অ্যালার্ম ও রিমাইন্ডার সেট করতে পারি, খরচ ও দেনা-পাওনা লিখতে পারি, নোট সেভ করতে পারি, WhatsApp শর্টকাট খুলতে পারি, বাংলা/হিন্দি/ইংরেজি অনুবাদ করতে পারি এবং ওয়েব সার্চ করতে পারি।\n\nএখনই চেষ্টা করুন:\n- ⏰ \`১০ মিনিট পর একটা অ্যালার্ম দাও\`\n- 📲 \`বন্ধুকে হোয়াটসঅ্যাপ করো কাল দেখা হবে\`\n- 💰 \`আজকে ৫০ টাকা খরচ হয়েছে চাল কিনতে\`\n- 🌐 \`Good morning বাংলায় ট্রান্সলেট করো\`` + hintBanner,
     toolOutcomes: outcomes,
   };
 }

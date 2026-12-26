@@ -486,7 +486,7 @@ export function ChatPage() {
                   <ShieldCheck className="h-3 w-3" />{' '}
                   {aiStatus?.configured && aiStatus.defaultLabel
                     ? `${aiStatus.defaultLabel} Live`
-                    : 'Smart Actions Active'}
+                    : 'Assistant Ready'}
                 </Badge>
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-300">

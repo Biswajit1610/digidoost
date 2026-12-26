@@ -10,6 +10,7 @@ import { useAuth } from '../../app/AuthContext';
 import { useSiteConfig } from '../../app/SiteConfigContext';
 import { useTheme } from '../../app/ThemeContext';
 import { AiOrb } from '../../components/companion/AiOrb';
+import { InstallAppPrompt } from '../../components/ui/InstallAppPrompt';
 import { detectBrowserTimezone } from '../../utils/format';
 
 function AppAuthFrame({
@@ -80,6 +81,9 @@ function AppAuthFrame({
             </div>
           </div>
           {children}
+        </div>
+        <div className="mt-4">
+          <InstallAppPrompt variant="card" />
         </div>
       </main>
 
