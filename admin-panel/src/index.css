@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .adm-card {
+    @apply rounded-2xl border border-slate-800/90 bg-slate-900/90 shadow-xl backdrop-blur-sm;
+  }
+  .adm-subcard {
+    @apply rounded-xl border border-slate-800 bg-slate-950/70;
+  }
+  .adm-input,
+  .adm-select,
+  .adm-textarea {
+    @apply w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20;
+  }
+  .adm-select option {
+    @apply bg-slate-950 text-slate-100;
+  }
+  .adm-btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-indigo-950/50 transition hover:opacity-95 disabled:opacity-50;
+  }
+  .adm-btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 disabled:opacity-50;
+  }
+  .adm-btn-danger {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-800/80 bg-rose-950/70 px-3.5 py-2 text-xs font-bold text-rose-200 transition hover:bg-rose-900 disabled:opacity-50;
+  }
+}
+
+html.light body {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}

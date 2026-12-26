@@ -1,0 +1,47 @@
+export const openApiSpec = {
+  openapi: '3.0.3',
+  info: {
+    title: 'Digidoost Personal Digital Companion API',
+    version: '2.0.0',
+    description:
+      'Production-oriented REST API for Digidoost (MySQL 8.0, BullMQ, Multi-Provider AI Tools, Python NLU Bridge, Personal Finance DECIMAL(19,4), Debts, Tasks, Calendar, Routines, Notes & Notifications).',
+  },
+  servers: [{ url: '/api/v1' }],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      },
+    },
+  },
+  security: [{ bearerAuth: [] }],
+  paths: {
+    '/health': { get: { summary: 'System health check (MySQL + Python AI Engine + Redis)', responses: { 200: { description: 'Healthy' } } } },
+    '/auth/register': { post: { summary: 'Register user account', responses: { 201: { description: 'Created' } } } },
+    '/auth/login': { post: { summary: 'Login and issue JWT + refresh token', responses: { 200: { description: 'Authenticated' } } } },
+    '/auth/refresh': { post: { summary: 'Rotate refresh token safely', responses: { 200: { description: 'Rotated' } } } },
+    '/auth/logout': { post: { summary: 'Revoke active session token', responses: { 200: { description: 'Logged out' } } } },
+    '/auth/sessions': { get: { summary: 'List active device sessions', responses: { 200: { description: 'Sessions' } } } },
+    '/users/me': { get: { summary: 'Current user profile, preferences & AI persona', responses: { 200: { description: 'Profile' } } } },
+    '/users/onboarding': { post: { summary: 'Complete assistant onboarding', responses: { 200: { description: 'Onboarded' } } } },
+    '/dashboard/overview': { get: { summary: 'Complete daily dashboard overview', responses: { 200: { description: 'Overview' } } } },
+    '/dashboard/pa-briefing': { get: { summary: 'All-day Bengali Personal Assistant 5-pillar guidance', responses: { 200: { description: 'PA Briefing' } } } },
+    '/ai/chat': { post: { summary: 'Send natural-language command/message to companion', responses: { 200: { description: 'Reply & tool outcomes' } } } },
+    '/ai/chat/stream': { post: { summary: 'SSE streaming companion response & real tool calls', responses: { 200: { description: 'SSE Event Stream' } } } },
+    '/reminders': { get: { summary: 'List user reminders', responses: { 200: { description: 'Reminders' } } }, post: { summary: 'Schedule reminder', responses: { 201: { description: 'Created' } } } },
+    '/tasks': { get: { summary: 'List tasks', responses: { 200: { description: 'Tasks' } } }, post: { summary: 'Create task', responses: { 201: { description: 'Created' } } } },
+    '/calendar/events': { get: { summary: 'List calendar events', responses: { 200: { description: 'Events' } } }, post: { summary: 'Create calendar event', responses: { 201: { description: 'Created' } } } },
+    '/finance/transactions': { get: { summary: 'List financial transactions', responses: { 200: { description: 'Transactions' } } }, post: { summary: 'Record transaction', responses: { 201: { description: 'Created' } } } },
+    '/finance/reports': { get: { summary: 'Monthly & category reports (DECIMAL(19,4))', responses: { 200: { description: 'Reports' } } } },
+    '/debts': { get: { summary: 'Debt ledger & contact balances', responses: { 200: { description: 'Debts' } } }, post: { summary: 'Create debt record', responses: { 201: { description: 'Created' } } } },
+    '/debts/contacts': { get: { summary: 'List saved phonebook contacts', responses: { 200: { description: 'Contacts' } } }, post: { summary: 'Save contact', responses: { 201: { description: 'Saved' } } } },
+    '/debts/contacts/import-vcf': { post: { summary: 'Import phone contacts from .vcf vCard file into MySQL', responses: { 200: { description: 'Imported' } } } },
+    '/debts/{id}/payments': { post: { summary: 'Record auditable partial repayment', responses: { 201: { description: 'Payment recorded' } } } },
+    '/routines': { get: { summary: 'List daily routines', responses: { 200: { description: 'Routines' } } }, post: { summary: 'Create routine', responses: { 201: { description: 'Created' } } } },
+    '/notes': { get: { summary: 'Search personal notes', responses: { 200: { description: 'Notes' } } }, post: { summary: 'Create note', responses: { 201: { description: 'Created' } } } },
+    '/memories': { get: { summary: 'List user-controlled AI memories', responses: { 200: { description: 'Memories' } } }, post: { summary: 'Create memory', responses: { 201: { description: 'Created' } } } },
+    '/notifications': { get: { summary: 'List notifications & unread count', responses: { 200: { description: 'Notifications' } } } },
+  },
+};

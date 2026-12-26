@@ -1,0 +1,188 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --bg-canvas: #f4f5fa;
+    --bg-card: #ffffff;
+    --bg-subcard: #f8f9fd;
+    --bg-input: #ffffff;
+    --bg-rail: rgba(255, 255, 255, 0.94);
+    --border-subtle: #e2e6f0;
+    --border-strong: #cbd5e1;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent-primary: var(--brand-primary, #4f46e5);
+    --brand-primary: #4f46e5;
+    --brand-secondary: #0d9488;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --bg-canvas: #0a0e17;
+    --bg-card: #121826;
+    --bg-subcard: #192133;
+    --bg-input: #182032;
+    --bg-rail: rgba(15, 21, 34, 0.96);
+    --border-subtle: #232d42;
+    --border-strong: #33415e;
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --accent-primary: #818cf8;
+  }
+
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+    min-height: 100%;
+  }
+
+  select option,
+  select optgroup {
+    background-color: var(--bg-input);
+    color: var(--text-primary);
+  }
+}
+
+@layer components {
+  /* Signature Eye-Soothing App Backdrop (No harsh gradients, crisp Light/Dark balance) */
+  .app-backdrop {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(at 10% 0%, rgba(79, 70, 229, 0.08) 0px, transparent 42%),
+    radial-gradient(at 92% 8%, rgba(13, 148, 136, 0.07) 0px, transparent 38%);
+}
+
+.dark .app-backdrop {
+  background-image:
+    radial-gradient(at 10% 0%, rgba(99, 102, 241, 0.14) 0px, transparent 44%),
+    radial-gradient(at 92% 8%, rgba(20, 184, 166, 0.11) 0px, transparent 40%);
+}
+
+/* Solid Crisp Surface Containers */
+.app-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.25rem;
+  box-shadow: 0 8px 28px -12px rgba(15, 23, 42, 0.07);
+}
+
+.dark .app-card {
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.52);
+}
+
+.app-subcard {
+  background-color: var(--bg-subcard);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.9rem;
+}
+
+.app-rail {
+  background-color: var(--bg-rail);
+  border-color: var(--border-subtle);
+  backdrop-filter: blur(18px);
+}
+
+/* High-Contrast Accessible Form Controls */
+.ui-input,
+.ui-textarea,
+.ui-select {
+  width: 100%;
+  max-width: 100%;
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 0.75rem;
+  font-size: 1rem;
+  line-height: 1.35rem;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+@media (min-width: 640px) {
+  .ui-input,
+  .ui-textarea,
+  .ui-select {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+}
+
+.ui-input,
+.ui-select {
+  height: 2.75rem;
+  padding: 0 0.875rem;
+}
+
+.ui-textarea {
+  padding: 0.65rem 0.875rem;
+}
+
+.ui-input::placeholder,
+.ui-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.ui-input:focus,
+.ui-textarea:focus,
+.ui-select:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+}
+
+/* Action Buttons with Guaranteed Contrast */
+.ui-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 0.8rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--brand-primary, #4f46e5) 0%, var(--brand-secondary, #0d9488) 100%);
+  box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.45);
+  transition: transform 120ms ease, opacity 150ms ease;
+}
+
+.ui-btn-primary:hover {
+  opacity: 0.95;
+}
+
+.ui-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ui-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1.5px solid var(--border-strong);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+  .ui-btn-secondary:hover {
+    background-color: var(--bg-subcard);
+    border-color: var(--accent-primary);
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}

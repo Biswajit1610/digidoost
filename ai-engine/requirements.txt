@@ -1,0 +1,2 @@
+# Digidoost Python AI & Multilingual Neural TTS Microservice
+edge-tts>=7.0.0

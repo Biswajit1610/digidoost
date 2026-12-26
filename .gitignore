@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+**/node_modules/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment & Secrets (NEVER commit real credentials!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+infrastructure/nginx/certs/*
+!infrastructure/nginx/certs/.gitkeep
+
+# Build Outputs
+dist/
+**/dist/
+build/
+**/build/
+*.tsbuildinfo
+
+# Runtime Uploads, Logs & Archives
+uploads/
+**/uploads/
+*.log
+*.tar.gz
+*.zip
+coverage/
+playwright-report/
+test-results/
+.cache/
+
+# OS & Editor Noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
