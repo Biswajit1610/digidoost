@@ -13,7 +13,7 @@ const resources = {
       navGroups: {
         companion: '১. আজ (কমান্ড সেন্টার)',
         family: '২. পরিবার ও যত্ন',
-        circle: '৩. সম্পর্ক ও সার্কেল',
+        circle: '৩. ফ্রেন্ড ও ফ্যামিলি রিলেশনশিপ',
         wellness: '৪. সুস্থতা ও অভ্যাস',
         money: 'টাকা ও খাতা',
         system: 'সিস্টেম',
@@ -586,8 +586,8 @@ const resources = {
         vaultSaved: 'এনক্রিপ্টেড ভল্টে সেভ হয়েছে!',
       },
       circle: {
-        title: 'সার্কেল ও সম্পর্ক (Personal CRM)',
-        subtitle: 'জন্মদিন, বিবাহবার্ষিকী, ৩০-দিনের যোগাযোগ সতর্কতা ও গ্রিটিং শিডিউলার।',
+        title: 'ফ্রেন্ড ও ফ্যামিলি রিলেশনশিপ',
+        subtitle: 'Contact to Connection — কার সাথে যোগাযোগ আছে, কাকে কল বা WhatsApp করা হয়েছে, জন্মদিন ও ফলো-আপ ড্যাশবোর্ড।',
         addPersonBtn: 'মানুষ যোগ করুন',
         totalLabel: 'মোট কন্ট্যাক্ট',
         overdueLabel: '৩০+ দিন যোগাযোগ হয়নি',
@@ -616,7 +616,7 @@ const resources = {
       navGroups: {
         companion: '1. आज (कमांड सेंटर)',
         family: '2. परिवार और देखभाल',
-        circle: '3. सर्कल व रिश्ते',
+        circle: '3. फ्रेंड एंड फैमिली रिलेशनशिप',
         wellness: '4. स्वास्थ्य व आदतें',
         money: 'पैसे और खाता',
         system: 'सिस्टम',
@@ -1187,8 +1187,8 @@ const resources = {
         vaultSaved: 'एन्क्रिप्टेड वॉल्ट में सहेजा गया!',
       },
       circle: {
-        title: 'सर्कल व रिश्ते (Personal CRM)',
-        subtitle: 'जन्मदिन, सालगिरह, 30-दिन संपर्क अलर्ट और ग्रीटिंग शेड्यूलर।',
+        title: 'फ्रेंड एंड फैमिली रिलेशनशिप',
+        subtitle: 'Contact to Connection — कुल संपर्क, कॉल/WhatsApp ट्रैकिंग, जन्मदिन और फॉलो-अप डैशबोर्ड।',
         addPersonBtn: 'संपर्क जोड़ें',
         totalLabel: 'कुल संपर्क',
         overdueLabel: '30+ दिन से संपर्क नहीं',
@@ -1217,7 +1217,7 @@ const resources = {
       navGroups: {
         companion: '1. Today (Command Center)',
         family: '2. Family & Care',
-        circle: '3. Circle & Relationships',
+        circle: '3. Friend & Family Relationship',
         wellness: '4. Wellness & Self',
         money: 'Money & Khata',
         system: 'System',
@@ -1789,10 +1789,10 @@ const resources = {
         vaultSaved: 'Record encrypted and saved to Health Vault!',
       },
       circle: {
-        title: 'Circle (Personal Relationship CRM)',
-        subtitle: 'Track birthdays, anniversaries, 30-day catch-up alerts, and greeting templates.',
+        title: 'Friend & Family Relationship',
+        subtitle: 'Contact to Connection — track contacts, Calls/WhatsApp started in DigiDoost, birthdays, and catch-ups.',
         addPersonBtn: 'Add Person',
-        totalLabel: 'Circle Contacts',
+        totalLabel: 'Total Contacts',
         overdueLabel: 'Overdue Catch-Up (30d+)',
         upcomingEventsLabel: 'Upcoming Birthdays / Dates',
         markedContacted: 'Last contacted date updated to today!',

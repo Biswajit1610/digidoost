@@ -10,6 +10,7 @@ import {
   CalendarDays,
   Check,
   CheckSquare,
+  ChevronDown,
   Clock,
   CreditCard,
   Footprints,
@@ -44,6 +45,7 @@ import { LiveReminderMonitor } from '../components/reminders/LiveReminderMonitor
 import { CommandPalette } from '../components/ui/CommandPalette';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { QuickVoicePaFab } from '../components/companion/QuickVoicePaFab';
+import { QuickSideDock } from '../components/companion/QuickSideDock';
 import { InstallAppPrompt } from '../components/ui/InstallAppPrompt';
 import { MobileSetupModal, shouldAutoShowMobileSetup } from '../components/mobile/MobileAccessPanel';
 import { useMobileCapabilities } from '../hooks/useMobileCapabilities';
@@ -59,6 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [mobileSetupOpen, setMobileSetupOpen] = useState(() => shouldAutoShowMobileSetup());
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifFilter, setNotifFilter] = useState<'unread' | 'all'>('unread');
@@ -226,6 +229,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const navGroups = groupOrder
     .map((g) => ({
+      id: g.id,
       label: g.label,
       items: sourceNav.filter((item) => item.group === g.id),
     }))
@@ -268,36 +272,69 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </Link>
 
-        <nav className="space-y-4">
-          {navGroups.map((group) => (
-            <div key={group.label}>
-              <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {group.label}
-              </p>
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      className={({ isActive }) =>
-                        `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                          isActive
-                            ? 'bg-gradient-to-r from-indigo-600 to-teal-600 text-white shadow-sm'
-                            : 'text-slate-700 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                        }`
-                      }
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className="flex-1 truncate">{item.label}</span>
-                      {item.isLocked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-70" />}
-                    </NavLink>
-                  );
-                })}
+        <nav className="space-y-2">
+          {navGroups.map((group) => {
+            const isExpanded = openGroup === group.id;
+            const hasActiveRoute = group.items.some((item) => location.pathname === item.to);
+            return (
+              <div
+                key={group.id}
+                className={`overflow-hidden rounded-xl border transition ${
+                  isExpanded
+                    ? 'border-indigo-300/80 bg-indigo-50/40 dark:border-indigo-700/70 dark:bg-indigo-950/25'
+                    : 'border-slate-200/80 bg-white/60 dark:border-slate-800 dark:bg-slate-900/40'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenGroup((prev) => (prev === group.id ? null : group.id))}
+                  aria-expanded={isExpanded}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        hasActiveRoute ? 'bg-emerald-500' : isExpanded ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-slate-600'
+                      }`}
+                    />
+                    <span className="text-xs font-extrabold leading-snug tracking-wide text-slate-800 dark:text-slate-100">
+                      {group.label}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 dark:text-slate-400 ${
+                      isExpanded ? 'rotate-180 text-indigo-600 dark:text-indigo-400' : ''
+                    }`}
+                  />
+                </button>
+
+                {isExpanded && (
+                  <div className="space-y-1 border-t border-slate-200/70 px-2 py-2 dark:border-slate-800">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          className={({ isActive }) =>
+                            `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                              isActive
+                                ? 'bg-gradient-to-r from-indigo-600 to-teal-600 text-white shadow-sm'
+                                : 'text-slate-700 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                            }`
+                          }
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="flex-1 truncate">{item.label}</span>
+                          {item.isLocked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-70" />}
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
       </div>
 
@@ -371,7 +408,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
-          <aside className="app-rail relative z-10 h-full w-72 max-w-[85vw] overflow-y-auto border-r">
+          <aside className="app-rail relative z-10 h-full w-[304px] max-w-[88vw] overflow-y-auto border-r">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
@@ -389,7 +426,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="app-rail sticky top-0 z-30 border-b px-3 py-2.5 sm:px-6 sm:py-3">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 lg:hidden">
-              <button type="button" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu" className="ui-btn-secondary h-9 w-9 shrink-0 p-0 sm:h-10 sm:w-10">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenGroup(null);
+                  setMobileMenuOpen(true);
+                }}
+                aria-label="Open menu"
+                className="ui-btn-secondary h-9 w-9 shrink-0 p-0 sm:h-10 sm:w-10"
+              >
                 <Menu className="h-5 w-5" />
               </button>
               <Link to="/dashboard" className="flex min-w-0 items-center gap-2">
@@ -461,6 +506,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>{t('common.quickAsk')}</span>
                 <kbd className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-bold dark:border-slate-600">Ctrl+K</kbd>
               </button>
+
+              {!caps.isStandalone && <InstallAppPrompt variant="chip" />}
 
               <button type="button" onClick={handleThemeToggle} aria-label="Toggle theme" className="ui-btn-secondary h-9 w-9 shrink-0 p-0 sm:h-10 sm:w-10">
                 {resolvedTheme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-indigo-600" />}
@@ -639,7 +686,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
         <button
           type="button"
-          onClick={() => setMobileMenuOpen(true)}
+          onClick={() => {
+            setOpenGroup(null);
+            setMobileMenuOpen(true);
+          }}
           title={t('mobileNav.more')}
           aria-label={t('mobileNav.more')}
           className="flex h-12 touch-manipulation items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-200/50 dark:text-slate-300 dark:hover:bg-slate-800/60"
@@ -650,6 +700,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <LiveReminderMonitor />
       <MobileSetupModal open={mobileSetupOpen} onClose={() => setMobileSetupOpen(false)} />
+      {location.pathname !== '/chat' && <QuickSideDock />}
       {location.pathname !== '/chat' && <QuickVoicePaFab />}
       <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
     </div>

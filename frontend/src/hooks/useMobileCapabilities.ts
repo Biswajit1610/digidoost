@@ -10,6 +10,60 @@ interface BatteryManagerLike extends EventTarget {
   charging: boolean;
 }
 
+declare global {
+  interface Window {
+    __ddInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
+// Module-level singleton so EVERY component shares the exact live install prompt
+// (even when `beforeinstallprompt` fires during initial page load before React mounts!)
+let sharedInstallPrompt: BeforeInstallPromptEvent | null = null;
+const installListeners = new Set<(ev: BeforeInstallPromptEvent | null) => void>();
+let globalListenersBound = false;
+
+function notifyInstallListeners(ev: BeforeInstallPromptEvent | null) {
+  sharedInstallPrompt = ev;
+  if (typeof window !== 'undefined') window.__ddInstallPrompt = ev;
+  installListeners.forEach((fn) => fn(ev));
+}
+
+function bindGlobalInstallListeners() {
+  if (typeof window === 'undefined' || globalListenersBound) return;
+  globalListenersBound = true;
+
+  if (window.__ddInstallPrompt) {
+    sharedInstallPrompt = window.__ddInstallPrompt;
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    notifyInstallListeners(e as BeforeInstallPromptEvent);
+  });
+
+  window.addEventListener('dd-install-available', () => {
+    if (window.__ddInstallPrompt) {
+      notifyInstallListeners(window.__ddInstallPrompt);
+    }
+  });
+
+  window.addEventListener('appinstalled', () => {
+    notifyInstallListeners(null);
+  });
+
+  window.addEventListener('dd-app-installed', () => {
+    notifyInstallListeners(null);
+  });
+}
+
+function checkIsStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  const mql = window.matchMedia?.('(display-mode: standalone)').matches;
+  const wco = window.matchMedia?.('(display-mode: window-controls-overlay)').matches;
+  const iosStandalone = (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return Boolean(mql || wco || iosStandalone);
+}
+
 export function normalizeIndianPhone(phone: string): string {
   const digits = phone.replace(/[^\d]/g, '');
   if (digits.length === 10) return `91${digits}`;
@@ -46,29 +100,39 @@ export function buildGoogleMapsUrl(query: string): string {
 }
 
 export function useMobileCapabilities() {
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  bindGlobalInstallListeners();
+
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(
+    () => sharedInstallPrompt || (typeof window !== 'undefined' ? window.__ddInstallPrompt || null : null)
+  );
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
-  const [isStandalone, setIsStandalone] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(() => checkIsStandalone());
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [batteryInfo, setBatteryInfo] = useState<{ pct: number; charging: boolean } | null>(null);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
 
   useEffect(() => {
-    const checkStandalone = () => {
-      const mql = window.matchMedia?.('(display-mode: standalone)').matches;
-      const iosStandalone = (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-      setIsStandalone(Boolean(mql || iosStandalone));
-    };
-    checkStandalone();
+    const syncStandalone = () => setIsStandalone(checkIsStandalone());
+    syncStandalone();
 
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e as BeforeInstallPromptEvent);
+    const onPromptChange = (ev: BeforeInstallPromptEvent | null) => setInstallPrompt(ev);
+    installListeners.add(onPromptChange);
+    if (sharedInstallPrompt || window.__ddInstallPrompt) {
+      setInstallPrompt(sharedInstallPrompt || window.__ddInstallPrompt || null);
+    }
+
+    const onAppInstalled = () => {
+      setIsStandalone(true);
+      setInstallPrompt(null);
     };
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
 
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    const mql = window.matchMedia?.('(display-mode: standalone)');
+    mql?.addEventListener?.('change', syncStandalone);
+
+    window.addEventListener('appinstalled', onAppInstalled);
+    window.addEventListener('dd-app-installed', onAppInstalled);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
 
@@ -86,7 +150,10 @@ export function useMobileCapabilities() {
     }
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      installListeners.delete(onPromptChange);
+      mql?.removeEventListener?.('change', syncStandalone);
+      window.removeEventListener('appinstalled', onAppInstalled);
+      window.removeEventListener('dd-app-installed', onAppInstalled);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
@@ -100,12 +167,21 @@ export function useMobileCapabilities() {
   const supportsWakeLock = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 
   const promptInstall = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
-    if (!installPrompt) return 'unavailable';
-    await installPrompt.prompt();
-    const res = await installPrompt.userChoice;
-    if (res.outcome === 'accepted') setInstallPrompt(null);
-    return res.outcome;
-  }, [installPrompt]);
+    const ev = sharedInstallPrompt || (typeof window !== 'undefined' ? window.__ddInstallPrompt : null);
+    if (!ev) return 'unavailable';
+    try {
+      await ev.prompt();
+      const res = await ev.userChoice;
+      notifyInstallListeners(null);
+      if (res.outcome === 'accepted') {
+        setIsStandalone(true);
+      }
+      return res.outcome;
+    } catch {
+      notifyInstallListeners(null);
+      return 'unavailable';
+    }
+  }, []);
 
   const pickPhoneContacts = useCallback(
     async (multiple = false): Promise<Array<{ name: string; phone: string; email: string }>> => {

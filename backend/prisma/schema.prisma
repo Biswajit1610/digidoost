@@ -384,6 +384,7 @@ model User {
   transactions            Transaction[]
   budgets                 Budget[]
   contacts                Contact[]
+  contactInteractions     ContactInteraction[]
   debts                   Debt[]
   debtPayments            DebtPayment[]
   calendarEvents          CalendarEvent[]
@@ -905,11 +906,28 @@ model Contact {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  debts Debt[]
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  debts        Debt[]
+  interactions ContactInteraction[]
 
   @@unique([userId, name])
   @@map("contacts")
+}
+
+model ContactInteraction {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String   @map("user_id") @db.VarChar(36)
+  contactId String   @map("contact_id") @db.VarChar(36)
+  channel   String   @db.VarChar(24)
+  note      String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([contactId, createdAt])
+  @@map("contact_interactions")
 }
 
 model Debt {

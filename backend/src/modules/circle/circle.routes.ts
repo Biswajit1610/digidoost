@@ -35,6 +35,11 @@ const scheduleGreetingSchema = z.object({
   repeatYearly: z.boolean().default(false),
 });
 
+const logInteractionSchema = z.object({
+  channel: z.enum(['CALL', 'WHATSAPP', 'SMS', 'MANUAL']),
+  note: z.string().trim().max(255).nullable().optional(),
+});
+
 function daysUntilNextMonthDay(mmddOrIso: string | null | undefined, tz: string): number | null {
   if (!mmddOrIso) return null;
   const parts = mmddOrIso.split('-').map((n) => parseInt(n, 10));
@@ -56,10 +61,58 @@ router.get(
     const tz = safeTimezone(pref?.timezone);
     const now = Date.now();
 
-    const contacts = await prisma.contact.findMany({
-      where: { userId: req.user.id },
-      orderBy: [{ name: 'asc' }],
-    });
+    const [contacts, interactions] = await Promise.all([
+      prisma.contact.findMany({
+        where: { userId: req.user.id },
+        orderBy: [{ name: 'asc' }],
+      }),
+      prisma.contactInteraction.findMany({
+        where: { userId: req.user.id },
+        orderBy: [{ createdAt: 'desc' }],
+        take: 250,
+        include: { contact: { select: { name: true, phone: true, circleGroup: true } } },
+      }),
+    ]);
+
+    const statsByContact = new Map<
+      string,
+      { callCount: number; whatsappCount: number; smsCount: number; manualCount: number; totalInteractions: number; lastChannel: string | null; lastInteractionAt: string | null }
+    >();
+
+    let totalCalls = 0;
+    let totalWhatsApp = 0;
+    let totalSms = 0;
+    let totalManual = 0;
+
+    for (const log of interactions) {
+      let s = statsByContact.get(log.contactId);
+      if (!s) {
+        s = {
+          callCount: 0,
+          whatsappCount: 0,
+          smsCount: 0,
+          manualCount: 0,
+          totalInteractions: 0,
+          lastChannel: log.channel,
+          lastInteractionAt: log.createdAt.toISOString(),
+        };
+        statsByContact.set(log.contactId, s);
+      }
+      s.totalInteractions += 1;
+      if (log.channel === 'CALL') {
+        s.callCount += 1;
+        totalCalls += 1;
+      } else if (log.channel === 'WHATSAPP') {
+        s.whatsappCount += 1;
+        totalWhatsApp += 1;
+      } else if (log.channel === 'SMS') {
+        s.smsCount += 1;
+        totalSms += 1;
+      } else {
+        s.manualCount += 1;
+        totalManual += 1;
+      }
+    }
 
     const enriched = contacts.map((c) => {
       const refDate = c.lastContactedAt || c.createdAt;
@@ -67,6 +120,7 @@ router.get(
       const isOverdueContact = daysSinceContact >= (c.contactFrequencyDays || 30);
       const daysToBirthday = daysUntilNextMonthDay(c.birthday, tz);
       const daysToAnniversary = daysUntilNextMonthDay(c.anniversary, tz);
+      const st = statsByContact.get(c.id);
 
       return {
         ...c,
@@ -74,22 +128,47 @@ router.get(
         isOverdueContact,
         daysToBirthday,
         daysToAnniversary,
+        callCount: st?.callCount ?? 0,
+        whatsappCount: st?.whatsappCount ?? 0,
+        smsCount: st?.smsCount ?? 0,
+        manualCount: st?.manualCount ?? 0,
+        totalInteractions: st?.totalInteractions ?? 0,
+        lastChannel: st?.lastChannel ?? null,
+        lastInteractionAt: st?.lastInteractionAt ?? null,
       };
     });
 
     const overdueCount = enriched.filter((c) => c.isOverdueContact).length;
+    const contactedCount = enriched.filter((c) => c.totalInteractions > 0).length;
     const upcomingEventsCount = enriched.filter(
       (c) =>
         (c.daysToBirthday !== null && c.daysToBirthday <= 30) ||
         (c.daysToAnniversary !== null && c.daysToAnniversary <= 30)
     ).length;
 
+    const recentInteractions = interactions.slice(0, 20).map((i) => ({
+      id: i.id,
+      contactId: i.contactId,
+      contactName: i.contact.name,
+      circleGroup: i.contact.circleGroup,
+      channel: i.channel,
+      note: i.note,
+      createdAt: i.createdAt.toISOString(),
+    }));
+
     res.json({
       success: true,
       data: {
         contacts: enriched,
+        recentInteractions,
         summary: {
           totalContacts: enriched.length,
+          contactedCount,
+          totalCalls,
+          totalWhatsApp,
+          totalSms,
+          totalManual,
+          totalInteractions: totalCalls + totalWhatsApp + totalSms + totalManual,
           overdueCount,
           upcomingEventsCount,
         },
@@ -141,6 +220,36 @@ router.post(
 );
 
 router.post(
+  '/contacts/:id/log-interaction',
+  validateRequest({ body: logInteractionSchema }),
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const contact = await prisma.contact.findUnique({ where: { id: paramStr(req) } });
+    if (!contact) throw new NotFoundError('Contact not found');
+    if (contact.userId !== req.user.id) throw new ForbiddenError();
+
+    const now = new Date();
+    const [interaction, updated] = await prisma.$transaction([
+      prisma.contactInteraction.create({
+        data: {
+          userId: req.user.id,
+          contactId: contact.id,
+          channel: req.body.channel,
+          note: req.body.note ?? null,
+          createdAt: now,
+        },
+      }),
+      prisma.contact.update({
+        where: { id: contact.id },
+        data: { lastContactedAt: now },
+      }),
+    ]);
+
+    res.status(201).json({ success: true, data: { interaction, contact: updated } });
+  })
+);
+
+router.post(
   '/contacts/:id/mark-contacted',
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
@@ -148,10 +257,22 @@ router.post(
     if (!contact) throw new NotFoundError('Contact not found');
     if (contact.userId !== req.user.id) throw new ForbiddenError();
 
-    const updated = await prisma.contact.update({
-      where: { id: contact.id },
-      data: { lastContactedAt: new Date() },
-    });
+    const now = new Date();
+    const [updated] = await prisma.$transaction([
+      prisma.contact.update({
+        where: { id: contact.id },
+        data: { lastContactedAt: now },
+      }),
+      prisma.contactInteraction.create({
+        data: {
+          userId: req.user.id,
+          contactId: contact.id,
+          channel: 'MANUAL',
+          note: 'Marked contacted',
+          createdAt: now,
+        },
+      }),
+    ]);
     res.json({ success: true, data: { contact: updated } });
   })
 );

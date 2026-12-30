@@ -35,6 +35,7 @@ import {
   buildWhatsAppUrl,
   useMobileCapabilities,
 } from '../../hooks/useMobileCapabilities';
+import { trackContactInteraction } from '../../utils/contactTracker';
 import { WhatsappTemplateItem } from '../../types';
 
 interface ContactRow {
@@ -318,13 +319,18 @@ export function MobileHubPage() {
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {phone && (
                     <>
-                      <a href={buildPhoneCallUrl(phone)} className="ui-btn-secondary h-8 px-2.5 text-xs">
+                      <a
+                        href={buildPhoneCallUrl(phone)}
+                        onClick={() => trackContactInteraction(c.id, 'CALL', `Called ${c.name} from Mobile Hub`)}
+                        className="ui-btn-secondary h-8 px-2.5 text-xs"
+                      >
                         <Phone className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" /> {t('common.call')}
                       </a>
                       <a
                         href={buildWhatsAppUrl(phone, `Hello ${c.name}, ${upiNote}`)}
                         target="_blank"
                         rel="noreferrer"
+                        onClick={() => trackContactInteraction(c.id, 'WHATSAPP', `WhatsApp to ${c.name} from Mobile Hub`)}
                         className="inline-flex h-8 items-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-xs font-bold text-white hover:bg-emerald-700"
                       >
                         <MessageCircle className="h-3.5 w-3.5" /> WhatsApp

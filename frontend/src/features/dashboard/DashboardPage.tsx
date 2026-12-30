@@ -50,6 +50,7 @@ import { unlockAlarmAudio } from '../../hooks/useVoice';
 import { formatCurrency, formatDateTime, formatTimeOnly } from '../../utils/format';
 import { DayTimelineItem, MonthlyWalletSummary, ReminderItem, TaskItem } from '../../types';
 import { ModernHeroAndHub } from './ModernHeroAndHub';
+import { DailyTasksFlash } from '../../components/dashboard/DailyTasksFlash';
 
 interface DashboardOverview {
   timezone: string;
@@ -347,13 +348,21 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* Daily Task Flash Banner + Auto Popup (shows today's tasks OR prompts to schedule if empty) */}
+      <DailyTasksFlash
+        todayDate={data.todayDate}
+        timelineItems={timelineList}
+        pendingTasks={data.pendingTasks}
+        medicinesCount={medicinesList.length}
+      />
+
       {/* Modern Hero Banner, Readiness Ring, Utilities, Editable Phrases Carousel & 1-Tap Life Hub */}
       <ModernHeroAndHub
         firstName={firstName}
         todayDate={data.todayDate}
         timezone={tz}
         readinessPct={readinessPct}
-        completedSummary={`${readinessDone}/${readinessTotal} routines & tasks done`}
+        completedSummary={`${data.routines.completedToday}/${data.routines.totalActive} routines • ${data.completedTasksCount}/${data.completedTasksCount + data.pendingTasks.length} tasks`}
         quickTitle={quickTitle}
         quickAlarmAt={quickAlarmAt}
         quickNotice={quickNotice}
@@ -525,8 +534,61 @@ export function DashboardPage() {
         </AppCard>
       </div>
 
-      {/* SECTION 2: TODAY'S MEDICINES + FULL DAY MORNING-TO-NIGHT SCHEDULE + CLICKABLE MONTH CALENDAR */}
+      {/* SECTION 2: DAILY ROUTINES (MOVED UP!) + TODAY'S MEDICINES + FULL DAY SCHEDULE */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Daily Routines Card — Promoted to Top Section for Daily Visibility */}
+        <AppCard className="border-teal-200/80 dark:border-teal-800/60 lg:col-span-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-white">
+              <CheckCircle2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              {t('dashboard.dailyRoutinesTitle')} ({data.routines.completedToday}/{data.routines.totalActive})
+            </h2>
+            <Link to="/routines" className="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400">
+              {t('common.viewAll')}
+            </Link>
+          </div>
+          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+            {data.routines.items.length > 0 ? (
+              data.routines.items.slice(0, 6).map((r) => {
+                const done = r.logs.some((l) => l.status === 'COMPLETED');
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => toggleRoutineMutation.mutate({ id: r.id, done })}
+                    className="app-subcard flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:border-indigo-400"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" /> : <Circle className="h-4 w-4 shrink-0 text-slate-400" />}
+                      <span className={`truncate text-sm font-medium ${done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}`}>
+                        {r.title}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-xs font-bold text-slate-600 dark:text-slate-300">{r.targetTime}</span>
+                  </button>
+                );
+              })
+            ) : (
+              <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">{t('dashboard.noTimelineToday')}</p>
+            )}
+          </div>
+          {data.todayEvents.length > 0 && (
+            <div className="mt-3 border-t border-slate-200 pt-2.5 dark:border-slate-700">
+              <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                <Bell className="h-3.5 w-3.5" /> {t('dashboard.todayEventsTitle')}
+              </p>
+              <div className="space-y-1">
+                {data.todayEvents.slice(0, 3).map((ev) => (
+                  <div key={ev.id} className="flex items-center justify-between text-xs">
+                    <span className="truncate font-semibold text-slate-800 dark:text-slate-100">{ev.title}</span>
+                    <span className="shrink-0 text-slate-500 dark:text-slate-400">{formatTimeOnly(ev.startsAt, tz)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </AppCard>
+
         {/* Medicines Card */}
         <AppCard className="lg:col-span-4">
           <div className="mb-3 flex items-center justify-between">
@@ -1061,14 +1123,14 @@ export function DashboardPage() {
           </div>
         </AppCard>
 
-        <AppCard>
+        <AppCard className="lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('dashboard.upcomingAlarmsTitle')}</h2>
             <Link to="/reminders" className="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400">{t('common.manage')}</Link>
           </div>
-          <div className="space-y-2.5">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {data.upcomingReminders.length > 0 ? (
-              data.upcomingReminders.slice(0, 4).map((rem) => (
+              data.upcomingReminders.slice(0, 6).map((rem) => (
                 <div key={rem.id} className="app-subcard p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -1098,7 +1160,7 @@ export function DashboardPage() {
                 </div>
               ))
             ) : (
-              <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              <div className="col-span-full py-6 text-center text-xs text-slate-500 dark:text-slate-400">
                 {t('dashboard.noUpcomingAlarms')}
                 <div className="mt-2">
                   <Link to="/reminders" className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400">
@@ -1108,52 +1170,6 @@ export function DashboardPage() {
               </div>
             )}
           </div>
-        </AppCard>
-
-        <AppCard className="md:col-span-2 lg:col-span-1">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              {t('dashboard.dailyRoutinesTitle')} ({data.routines.completedToday}/{data.routines.totalActive})
-            </h2>
-            <Link to="/routines" className="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400">{t('common.viewAll')}</Link>
-          </div>
-          <div className="space-y-2">
-            {data.routines.items.slice(0, 4).map((r) => {
-              const done = r.logs.some((l) => l.status === 'COMPLETED');
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => toggleRoutineMutation.mutate({ id: r.id, done })}
-                  className="app-subcard flex w-full items-center justify-between px-3 py-2.5 text-left transition hover:border-indigo-400"
-                >
-                  <div className="flex items-center gap-2.5">
-                    {done ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <Circle className="h-4 w-4 text-slate-400" />}
-                    <span className={`text-sm font-medium ${done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}`}>
-                      {r.title}
-                    </span>
-                  </div>
-                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{r.targetTime}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {data.todayEvents.length > 0 && (
-            <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-700">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase text-slate-600 dark:text-slate-300">
-                <Bell className="h-3.5 w-3.5" /> {t('dashboard.todayEventsTitle')}
-              </p>
-              <div className="space-y-1.5">
-                {data.todayEvents.slice(0, 3).map((ev) => (
-                  <div key={ev.id} className="flex items-center justify-between text-xs">
-                    <span className="truncate font-semibold text-slate-800 dark:text-slate-100">{ev.title}</span>
-                    <span className="shrink-0 text-slate-500 dark:text-slate-400">{formatTimeOnly(ev.startsAt, tz)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </AppCard>
       </div>
     </div>

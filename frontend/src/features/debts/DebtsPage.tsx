@@ -20,6 +20,7 @@ import { useAuth } from '../../app/AuthContext';
 import { unlockAlarmAudio } from '../../hooks/useVoice';
 import { AppCard, Badge, EmptyState, Modal } from '../../components/ui/Primitives';
 import { buildPhoneCallUrl, buildUpiPayUrl, buildWhatsAppUrl, useMobileCapabilities } from '../../hooks/useMobileCapabilities';
+import { trackContactInteraction } from '../../utils/contactTracker';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 import { DebtItem } from '../../types';
 
@@ -220,13 +221,18 @@ export function DebtsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     {phone && debt.status !== 'SETTLED' && (
                       <>
-                        <a href={buildPhoneCallUrl(phone)} className="ui-btn-secondary h-8 px-2.5 text-xs">
+                        <a
+                          href={buildPhoneCallUrl(phone)}
+                          onClick={() => trackContactInteraction(debt.contact.id, 'CALL', `Called ${debt.contact.name} (debt: ${debt.title})`)}
+                          className="ui-btn-secondary h-8 px-2.5 text-xs"
+                        >
                           <Phone className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" /> {t('common.call')}
                         </a>
                         <a
                           href={buildWhatsAppUrl(phone, `Hello ${debt.contact.name}, pending amount for "${debt.title}": Rs ${debt.remainingDisplay}.`)}
                           target="_blank"
                           rel="noreferrer"
+                          onClick={() => trackContactInteraction(debt.contact.id, 'WHATSAPP', `WhatsApp to ${debt.contact.name} (debt: ${debt.title})`)}
                           className="inline-flex h-8 items-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-xs font-bold text-white"
                         >
                           <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
@@ -320,10 +326,20 @@ export function DebtsPage() {
               </div>
               {(c.whatsappNumber || c.phone) && (
                 <div className="mt-3 flex gap-2">
-                  <a href={buildPhoneCallUrl((c.whatsappNumber || c.phone)!)} className="ui-btn-secondary h-8 flex-1 text-xs">
+                  <a
+                    href={buildPhoneCallUrl((c.whatsappNumber || c.phone)!)}
+                    onClick={() => trackContactInteraction(c.id, 'CALL', `Called ${c.name} from Debts contacts`)}
+                    className="ui-btn-secondary h-8 flex-1 text-xs"
+                  >
                     <Phone className="h-3.5 w-3.5 text-indigo-600" /> {t('common.call')}
                   </a>
-                  <a href={buildWhatsAppUrl((c.whatsappNumber || c.phone)!, `Hello ${c.name}`)} target="_blank" rel="noreferrer" className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-600 text-xs font-bold text-white">
+                  <a
+                    href={buildWhatsAppUrl((c.whatsappNumber || c.phone)!, `Hello ${c.name}`)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => trackContactInteraction(c.id, 'WHATSAPP', `WhatsApp to ${c.name} from Debts contacts`)}
+                    className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-600 text-xs font-bold text-white"
+                  >
                     <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
                   </a>
                 </div>

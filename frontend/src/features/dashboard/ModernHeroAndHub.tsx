@@ -275,8 +275,18 @@ export function ModernHeroAndHub({
             <p className="max-w-xl text-xs leading-relaxed text-white/85 sm:text-sm">{heroSub}</p>
 
             {/* Readiness Ring + Live Mini Utilities */}
-            <div className="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-              <div className="col-span-2 flex items-center gap-3 rounded-2xl bg-white/15 px-3.5 py-2 backdrop-blur-sm sm:col-span-1">
+            <div className="grid grid-cols-1 gap-2.5 pt-1 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+              <Link
+                to="/routines"
+                title={
+                  langSuffix === 'Bn'
+                    ? 'আজকের রুটিন ও টাস্ক দেখতে ক্লিক করুন'
+                    : langSuffix === 'Hi'
+                    ? 'आज के रूटीन व टास्क देखने के लिए क्लिक करें'
+                    : 'Tap to open today’s routines & tasks'
+                }
+                className="flex items-center gap-3 rounded-2xl bg-white/15 px-3.5 py-2 backdrop-blur-sm transition hover:bg-white/25"
+              >
                 <div className="relative flex h-16 w-16 items-center justify-center">
                   <svg className="h-16 w-16 -rotate-90" viewBox="0 0 80 80">
                     <circle cx="40" cy="40" r={radius} stroke="rgba(255,255,255,0.22)" strokeWidth="7" fill="none" />
@@ -295,13 +305,15 @@ export function ModernHeroAndHub({
                   <span className="absolute text-sm font-extrabold">{readinessPct}%</span>
                 </div>
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-teal-100">Day Progress</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-teal-100">
+                    {langSuffix === 'Bn' ? 'আজকের অগ্রগতি' : langSuffix === 'Hi' ? 'आज की प्रगति' : 'Day Progress'}
+                  </p>
                   <p className="text-xs font-semibold text-white">{completedSummary}</p>
                 </div>
-              </div>
+              </Link>
 
               {/* 1-Tap Water Tracker */}
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-white/15 px-3 py-2.5 backdrop-blur-sm sm:justify-start">
+              <div className="flex items-center gap-3 rounded-2xl bg-white/15 px-3 py-2.5 backdrop-blur-sm">
                 <Droplets className="h-5 w-5 text-sky-200" />
                 <div>
                   <p className="text-[10px] font-bold uppercase text-sky-100">Water</p>
@@ -318,11 +330,22 @@ export function ModernHeroAndHub({
                 </button>
               </div>
 
-              {/* Focus Timer Pill */}
-              <div className="flex items-center justify-between gap-1.5 rounded-2xl bg-white/15 px-3 py-2.5 backdrop-blur-sm sm:justify-start sm:gap-2">
+              {/* Focus Timer Pill (25-min deep work countdown) */}
+              <div
+                title={
+                  langSuffix === 'Bn'
+                    ? '২৫ মিনিটের মনোযোগ দিয়ে কাজ করার কাউন্টডাউন টাইমার (Play চাপলে শুরু হবে)'
+                    : langSuffix === 'Hi'
+                    ? '25 मिनट का डीप-वर्क काउंटडाउन टाइमर (शुरू करने के लिए Play दबाएँ)'
+                    : '25-minute deep work countdown timer — press Play to start focusing'
+                }
+                className="flex items-center gap-2.5 rounded-2xl bg-white/15 px-3 py-2.5 backdrop-blur-sm"
+              >
                 <Timer className="h-5 w-5 text-amber-200" />
                 <div>
-                  <p className="text-[10px] font-bold uppercase text-amber-100">Focus</p>
+                  <p className="text-[10px] font-bold uppercase text-amber-100">
+                    {langSuffix === 'Bn' ? 'ফোকাস টাইমার' : langSuffix === 'Hi' ? 'फोकस टाइमर' : 'Focus Timer'}
+                  </p>
                   <p className="font-mono text-sm font-extrabold">{mins}:{secs}</p>
                 </div>
                 <button

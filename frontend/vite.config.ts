@@ -7,31 +7,19 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: [
-        'favicon.ico',
-        'icons/digidoost-icon.svg',
-        'icons/app-icon.png',
-        'icons/icon-192.png',
-        'icons/icon-512.png',
-        'icons/icon-maskable-512.png',
-        'icons/apple-touch-icon.png',
-        'icons/favicon-32.png',
-        'icons/favicon-64.png',
-        'icons/logo-light.png',
-        'icons/logo-dark.png',
-        'offline.html',
-      ],
+      // globPatterns below covers all icons, favicon, and offline.html cleanly without duplicates
+      includeAssets: [],
       manifest: {
         id: '/',
-        name: 'Digidoost — Personal Digital Companion',
+        name: 'Digidoost — Contact to Connection',
         short_name: 'Digidoost',
-        description: 'All-day personal companion: notes, alarms, daily expenses, monthly budget, medicine schedules, and smart calendar.',
+        description: 'All-day personal companion: notes, alarms, daily expenses, monthly budget, medicine schedules, routines, and friend & family relationships.',
         theme_color: '#FFFFFF',
         background_color: '#FFFFFF',
         display: 'standalone',
         orientation: 'any',
         scope: '/',
-        start_url: '/',
+        start_url: '/?source=pwa',
         prefer_related_applications: false,
         icons: [
           {
@@ -58,7 +46,10 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         skipWaiting: true,
         clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        ignoreURLParametersMatching: [/^v$/, /^source$/, /^utm_/, /^fbclid$/],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globIgnores: ['**/icons/og-image.png'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/admin(\/|$)/],
         runtimeCaching: [
