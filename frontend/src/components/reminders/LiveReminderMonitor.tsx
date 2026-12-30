@@ -13,6 +13,7 @@ import {
 import { api } from '../../services/api';
 import { ReminderItem } from '../../types';
 import { formatDateTime } from '../../utils/format';
+import { isNativeApp, syncNativeAlarms } from '../../utils/nativeBridge';
 
 export function LiveReminderMonitor() {
   const { t, i18n } = useTranslation();
@@ -59,6 +60,17 @@ export function LiveReminderMonitor() {
   });
 
   const activeAlarmIdsKey = ringingAlarms.map((r) => r.id).join(',');
+
+  // Sync future alarms to native Android/iOS OS scheduler when running inside the Capacitor app
+  const remindersSyncKey = reminders
+    .filter((r) => r.status === 'PENDING' || r.status === 'SNOOZED')
+    .map((r) => `${r.id}:${r.snoozedUntil || r.scheduledAt}:${r.title}`)
+    .join('|');
+  useEffect(() => {
+    if (!isNativeApp() || !isAuthenticated) return;
+    void syncNativeAlarms(reminders);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remindersSyncKey, isAuthenticated]);
 
   useEffect(() => {
     if (!activeAlarmIdsKey || muted) {

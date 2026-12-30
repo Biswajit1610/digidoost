@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  isNativeApp,
+  nativeGetCurrentPosition,
+  nativePickContacts,
+  nativeVibrate,
+} from '../utils/nativeBridge';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -159,11 +165,12 @@ export function useMobileCapabilities() {
     };
   }, []);
 
+  const nativeMode = isNativeApp();
   const supportsContactsPicker =
-    typeof navigator !== 'undefined' && 'contacts' in navigator && 'ContactsManager' in window;
-  const supportsGeolocation = typeof navigator !== 'undefined' && 'geolocation' in navigator;
+    nativeMode || (typeof navigator !== 'undefined' && 'contacts' in navigator && 'ContactsManager' in window);
+  const supportsGeolocation = nativeMode || (typeof navigator !== 'undefined' && 'geolocation' in navigator);
   const supportsShare = typeof navigator !== 'undefined' && 'share' in navigator;
-  const supportsVibration = typeof navigator !== 'undefined' && 'vibrate' in navigator;
+  const supportsVibration = nativeMode || (typeof navigator !== 'undefined' && 'vibrate' in navigator);
   const supportsWakeLock = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 
   const promptInstall = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
@@ -185,6 +192,13 @@ export function useMobileCapabilities() {
 
   const pickPhoneContacts = useCallback(
     async (multiple = false): Promise<Array<{ name: string; phone: string; email: string }>> => {
+      if (isNativeApp()) {
+        try {
+          return await nativePickContacts();
+        } catch {
+          return [];
+        }
+      }
       if (!supportsContactsPicker) return [];
       try {
         const nav = navigator as Navigator & {
@@ -211,8 +225,11 @@ export function useMobileCapabilities() {
   );
 
   const getCurrentPosition = useCallback(
-    (): Promise<{ lat: number; lng: number; mapsUrl: string }> =>
-      new Promise((resolve, reject) => {
+    (): Promise<{ lat: number; lng: number; mapsUrl: string }> => {
+      if (isNativeApp()) {
+        return nativeGetCurrentPosition();
+      }
+      return new Promise((resolve, reject) => {
         if (!supportsGeolocation) {
           reject(new Error('Geolocation service is unavailable in this browser.'));
           return;
@@ -230,7 +247,8 @@ export function useMobileCapabilities() {
           (err) => reject(new Error(err.message || 'Could not determine location.')),
           { enableHighAccuracy: true, timeout: 10_000 }
         );
-      }),
+      });
+    },
     [supportsGeolocation]
   );
 
@@ -255,6 +273,11 @@ export function useMobileCapabilities() {
 
   const vibrate = useCallback(
     (pattern: number | number[] = [220, 100, 220]): boolean => {
+      if (isNativeApp()) {
+        const ms = Array.isArray(pattern) ? pattern[0] || 220 : pattern;
+        void nativeVibrate(ms);
+        return true;
+      }
       if (!supportsVibration) return false;
       return navigator.vibrate(pattern);
     },
@@ -283,9 +306,9 @@ export function useMobileCapabilities() {
 
   return {
     isOnline,
-    isStandalone,
+    isStandalone: isStandalone || nativeMode,
     batteryInfo,
-    canInstall: Boolean(installPrompt),
+    canInstall: !nativeMode && Boolean(installPrompt),
     supportsContactsPicker,
     supportsGeolocation,
     supportsShare,

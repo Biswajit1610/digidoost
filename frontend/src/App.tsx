@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './app/AuthContext';
@@ -30,6 +30,7 @@ import { CareTapPage } from './features/family/CareTapPage';
 import { CirclePage } from './features/circle/CirclePage';
 import { WellnessPage } from './features/wellness/WellnessPage';
 import { BrandLogo } from './components/ui/BrandLogo';
+import { bindNativeBackButton, ensureNativeAlarmPermissions, isNativeApp } from './utils/nativeBridge';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -92,6 +93,12 @@ function MaintenanceBannerGate({ children }: { children: React.ReactNode }) {
 }
 
 export function App() {
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    bindNativeBackButton();
+    void ensureNativeAlarmPermissions();
+  }, []);
+
   return (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>

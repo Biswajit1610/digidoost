@@ -19,7 +19,8 @@ export function AuthAttachmentImage({ attachmentId, originalName = 'Receipt', mi
     let active = true;
     let objectUrl: string | null = null;
 
-    fetchWithAuth(`/api/v1/attachments/${attachmentId}/file`)
+    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+    fetchWithAuth(`${apiBase}/attachments/${attachmentId}/file`)
       .then(async (res) => {
         if (!res.ok) return null;
         const blob = await res.blob();

@@ -59,7 +59,14 @@ export function createApp() {
     })
   );
 
-  const allowedOrigins = env.FRONTEND_URL.split(',').map((o) => o.trim());
+  const allowedOrigins = Array.from(
+    new Set([
+      ...env.FRONTEND_URL.split(',').map((o) => o.trim()).filter(Boolean),
+      'https://localhost',
+      'http://localhost',
+      'capacitor://localhost',
+    ])
+  );
   app.use(
     cors({
       origin: (origin, cb) => {
