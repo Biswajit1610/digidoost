@@ -26,8 +26,12 @@ import {
   getNativePermissionStates,
   isNativeApp,
   nativeCapturePhotoDataUrl,
+  onNativeAppResume,
+  openExactAlarmSettings,
   requestAllNativePermissions,
   requestNativeCameraPermission,
+  requestNativeContactsPermission,
+  requestNativeLocationPermission,
   scheduleTestNativeAlarm,
 } from '../../utils/nativeBridge';
 import {
@@ -302,32 +306,50 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
   });
   const [contactsPerm, setContactsPerm] = useState<PermState>(() => (isNativeApp() ? 'prompt' : 'unsupported'));
   const [cameraPerm, setCameraPerm] = useState<PermState>(() => (isNativeApp() ? 'prompt' : 'unsupported'));
+  const [exactAlarmPerm, setExactAlarmPerm] = useState<PermState>(() => (isNativeApp() ? 'prompt' : 'unsupported'));
   const [soundTested, setSoundTested] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const isAndroidApk = isNativeApp();
   const apkDownloadUrl = 'https://digidoost.com/downloads/digidoost.apk';
 
+  const refreshNativePermissions = async () => {
+    if (!isNativeApp()) return;
+    const snap = await getNativePermissionStates();
+    setNotifPerm(snap.notifications);
+    setExactAlarmPerm(snap.exactAlarm);
+    setLocPerm(snap.location);
+    setContactsPerm(snap.contacts);
+    setCameraPerm(snap.camera);
+  };
+
   useEffect(() => {
-    if (isNativeApp()) {
-      void getNativePermissionStates().then((snap) => {
-        setNotifPerm(snap.notifications);
-        setLocPerm(snap.location);
-        setContactsPerm(snap.contacts);
-        setCameraPerm(snap.camera);
-      });
-    }
-    if (typeof navigator === 'undefined' || !('permissions' in navigator)) return;
-    const query = async (name: PermissionName, setter: (s: PermState) => void) => {
-      try {
-        const res = await navigator.permissions.query({ name });
-        setter(res.state as PermState);
-        res.onchange = () => setter(res.state as PermState);
-      } catch {
-        // unsupported permission query in Safari/older browsers
-      }
+    void refreshNativePermissions();
+    const detachResume = onNativeAppResume(() => {
+      void refreshNativePermissions();
+    });
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void refreshNativePermissions();
     };
-    void query('microphone' as PermissionName, setMicPerm);
-    if (!isNativeApp()) void query('geolocation' as PermissionName, setLocPerm);
+    document.addEventListener('visibilitychange', onVis);
+
+    if (typeof navigator !== 'undefined' && 'permissions' in navigator) {
+      const query = async (name: PermissionName, setter: (s: PermState) => void) => {
+        try {
+          const res = await navigator.permissions.query({ name });
+          setter(res.state as PermState);
+          res.onchange = () => setter(res.state as PermState);
+        } catch {
+          // unsupported permission query in Safari/older browsers
+        }
+      };
+      void query('microphone' as PermissionName, setMicPerm);
+      if (!isNativeApp()) void query('geolocation' as PermissionName, setLocPerm);
+    }
+
+    return () => {
+      detachResume();
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   const copy = {
@@ -399,11 +421,28 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
     setNotifPerm(p as PermState);
   };
 
+  const showTempMsg = (msg: string, ms = 3500) => {
+    setStatusMsg(msg);
+    setTimeout(() => setStatusMsg(null), ms);
+  };
+
+  const requestExactAlarm = async () => {
+    const state = await openExactAlarmSettings();
+    setExactAlarmPerm(state);
+    if (state === 'granted') {
+      showTempMsg(lang === 'bn' ? 'Exact Alarm চালু আছে!' : lang === 'hi' ? 'Exact Alarm चालू है!' : 'Exact Alarm permission allowed!');
+    }
+  };
+
   const requestContacts = async () => {
     if (isNativeApp()) {
-      await caps.pickPhoneContacts(true);
-      const snap = await getNativePermissionStates();
-      setContactsPerm(snap.contacts);
+      const state = await requestNativeContactsPermission();
+      setContactsPerm(state);
+      if (state === 'granted') {
+        showTempMsg(lang === 'bn' ? 'কনট্যাক্টস পারমিশন চালু হয়েছে!' : lang === 'hi' ? 'कॉन्टैक्ट्स परमिशन चालू हो गई!' : 'Contacts permission granted!');
+      } else {
+        showTempMsg(lang === 'bn' ? 'কনট্যাক্টস ব্লক আছে — ফোনের Settings > Apps > Digidoost > Permissions থেকে Allow করুন।' : lang === 'hi' ? 'कॉन्टैक्ट्स बंद है — फोन की Settings > Apps > Digidoost > Permissions में Allow करें।' : 'Contacts denied — enable in Phone Settings > Apps > Digidoost > Permissions.', 5000);
+      }
     }
   };
 
@@ -412,8 +451,9 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
       const state = await requestNativeCameraPermission();
       setCameraPerm(state);
       if (state === 'granted') {
-        setStatusMsg(lang === 'bn' ? 'ক্যামেরা পারমিশন চালু হয়েছে!' : lang === 'hi' ? 'कैमरा परमिशन चालू हो गई!' : 'Camera permission granted!');
-        setTimeout(() => setStatusMsg(null), 2200);
+        showTempMsg(lang === 'bn' ? 'ক্যামেরা পারমিশন চালু হয়েছে!' : lang === 'hi' ? 'कैमरा परमिशन चालू हो गई!' : 'Camera permission granted!');
+      } else {
+        showTempMsg(lang === 'bn' ? 'ক্যামেরা ব্লক আছে — ফোনের Settings থেকে Allow করুন।' : lang === 'hi' ? 'कैमरा बंद है — फोन की Settings से Allow करें।' : 'Camera denied — enable in Phone Settings > Apps > Digidoost > Permissions.', 5000);
       }
       return;
     }
@@ -454,6 +494,16 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
   };
 
   const requestLoc = async () => {
+    if (isNativeApp()) {
+      const state = await requestNativeLocationPermission();
+      setLocPerm(state);
+      if (state === 'granted') {
+        showTempMsg(lang === 'bn' ? 'GPS লোকেশন পারমিশন চালু হয়েছে!' : lang === 'hi' ? 'GPS लोकेशन परमिशन चालू हो गई!' : 'Location permission granted!');
+      } else {
+        showTempMsg(lang === 'bn' ? 'লোকেশন ব্লক আছে — ফোনের Settings থেকে Allow করুন।' : lang === 'hi' ? 'लोकेशन बंद है — फोन की Settings से Allow करें।' : 'Location denied — enable in Phone Settings > Apps > Digidoost > Permissions.', 5000);
+      }
+      return;
+    }
     try {
       await caps.getCurrentPosition();
       setLocPerm('granted');
@@ -489,10 +539,19 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
     if (isNativeApp()) {
       const snap = await requestAllNativePermissions();
       setNotifPerm(snap.notifications);
+      setExactAlarmPerm(snap.exactAlarm);
       setLocPerm(snap.location);
       setContactsPerm(snap.contacts);
       setCameraPerm(snap.camera);
+      await requestMic();
       await testSoundAndVibrate();
+      const summary = [
+        `Alarm: ${snap.notifications === 'granted' ? '✓' : '✗'}`,
+        `GPS: ${snap.location === 'granted' ? '✓' : '✗'}`,
+        `Contacts: ${snap.contacts === 'granted' ? '✓' : '✗'}`,
+        `Camera: ${snap.camera === 'granted' ? '✓' : '✗'}`,
+      ].join(' • ');
+      showTempMsg(summary, 5000);
       return;
     }
     await requestNotif();
@@ -590,6 +649,22 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
             </button>
           )}
         </div>
+
+        {isAndroidApk && exactAlarmPerm !== 'unsupported' && (
+          <div className="app-subcard flex items-center justify-between gap-2 p-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <AlarmClockCheck className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                {lang === 'bn' ? 'এক্সাক্ট অ্যালার্ম (স্ক্রিন বন্ধ)' : lang === 'hi' ? 'एग्ज़ैक्ट अलार्म (बंद स्क्रीन)' : 'Exact Alarms (Locked Screen)'}
+              </span>
+            </div>
+            {exactAlarmPerm === 'granted' ? renderBadge('granted') : (
+              <button type="button" onClick={() => void requestExactAlarm()} className="ui-btn-secondary px-2.5 py-1 text-[11px]">
+                {lang === 'bn' ? 'সেটিংস খুলুন' : lang === 'hi' ? 'सेटिंग्स खोलें' : 'Allow'}
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="app-subcard flex items-center justify-between gap-2 p-2.5">
           <div className="flex min-w-0 items-center gap-2">

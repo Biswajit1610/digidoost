@@ -14,6 +14,7 @@ export type NativePermState = 'granted' | 'prompt' | 'denied' | 'unsupported';
 
 export interface NativePermissionSnapshot {
   notifications: NativePermState;
+  exactAlarm: NativePermState;
   location: NativePermState;
   contacts: NativePermState;
   camera: NativePermState;
@@ -73,23 +74,45 @@ export async function ensureNativeAlarmChannel(): Promise<void> {
   }
 }
 
+export async function checkExactAlarmPermission(): Promise<NativePermState> {
+  if (!isNativeApp() || getNativePlatform() !== 'android') return 'unsupported';
+  try {
+    const res = await LocalNotifications.checkExactNotificationSetting();
+    return normalizePerm(res.exact_alarm);
+  } catch {
+    return 'unsupported';
+  }
+}
+
+export async function openExactAlarmSettings(): Promise<NativePermState> {
+  if (!isNativeApp() || getNativePlatform() !== 'android') return 'unsupported';
+  try {
+    const res = await LocalNotifications.changeExactNotificationSetting();
+    return normalizePerm(res.exact_alarm);
+  } catch {
+    return 'denied';
+  }
+}
+
 export async function getNativePermissionStates(): Promise<NativePermissionSnapshot> {
   if (!isNativeApp()) {
     return {
       notifications: 'unsupported',
+      exactAlarm: 'unsupported',
       location: 'unsupported',
       contacts: 'unsupported',
       camera: 'unsupported',
     };
   }
-  const [notif, loc, con, cam] = await Promise.all([
+  const [notif, exactAlarm, loc, con, cam] = await Promise.all([
     LocalNotifications.checkPermissions().catch(() => ({ display: 'prompt' })),
+    checkExactAlarmPermission(),
     Geolocation.checkPermissions().catch(() => ({ location: 'prompt', coarseLocation: 'prompt' })),
     Contacts.checkPermissions().catch(() => ({ contacts: 'prompt' })),
     Camera.checkPermissions().catch(() => ({ camera: 'prompt', photos: 'prompt' })),
   ]);
 
-  const locState =
+  const locState: NativePermState =
     loc.location === 'granted' || loc.coarseLocation === 'granted'
       ? 'granted'
       : loc.location === 'denied' && loc.coarseLocation === 'denied'
@@ -98,6 +121,7 @@ export async function getNativePermissionStates(): Promise<NativePermissionSnaps
 
   return {
     notifications: normalizePerm(notif.display),
+    exactAlarm,
     location: locState,
     contacts: normalizePerm(con.contacts),
     camera: normalizePerm(cam.camera),
@@ -120,10 +144,32 @@ export async function ensureNativeAlarmPermissions(): Promise<boolean> {
   }
 }
 
+export async function requestNativeLocationPermission(): Promise<NativePermState> {
+  if (!isNativeApp()) return 'unsupported';
+  try {
+    const req = await Geolocation.requestPermissions();
+    if (req.location === 'granted' || req.coarseLocation === 'granted') return 'granted';
+    if (req.location === 'denied' && req.coarseLocation === 'denied') return 'denied';
+    return 'prompt';
+  } catch {
+    return 'denied';
+  }
+}
+
+export async function requestNativeContactsPermission(): Promise<NativePermState> {
+  if (!isNativeApp()) return 'unsupported';
+  try {
+    const req = await Contacts.requestPermissions();
+    return normalizePerm(req.contacts);
+  } catch {
+    return 'denied';
+  }
+}
+
 export async function requestNativeCameraPermission(): Promise<NativePermState> {
   if (!isNativeApp()) return 'unsupported';
   try {
-    const req = await Camera.requestPermissions({ permissions: ['camera', 'photos'] });
+    const req = await Camera.requestPermissions({ permissions: ['camera'] });
     return normalizePerm(req.camera);
   } catch {
     return 'denied';
@@ -134,11 +180,37 @@ export async function requestAllNativePermissions(): Promise<NativePermissionSna
   if (!isNativeApp()) {
     return getNativePermissionStates();
   }
-  await ensureNativeAlarmPermissions().catch(() => false);
-  await Geolocation.requestPermissions().catch(() => undefined);
-  await Contacts.requestPermissions().catch(() => undefined);
-  await Camera.requestPermissions({ permissions: ['camera', 'photos'] }).catch(() => undefined);
+  const current = await getNativePermissionStates();
+
+  if (current.notifications !== 'granted') {
+    await ensureNativeAlarmPermissions().catch(() => false);
+  } else {
+    await ensureNativeAlarmChannel();
+  }
+  if (current.location !== 'granted') {
+    await Geolocation.requestPermissions().catch(() => undefined);
+  }
+  if (current.contacts !== 'granted') {
+    await Contacts.requestPermissions().catch(() => undefined);
+  }
+  if (current.camera !== 'granted') {
+    await Camera.requestPermissions({ permissions: ['camera'] }).catch(() => undefined);
+  }
+
   return getNativePermissionStates();
+}
+
+export function onNativeAppResume(callback: () => void): () => void {
+  if (!isNativeApp()) return () => undefined;
+  let handle: { remove: () => Promise<void> } | null = null;
+  void CapApp.addListener('appStateChange', ({ isActive }) => {
+    if (isActive) callback();
+  }).then((h) => {
+    handle = h;
+  });
+  return () => {
+    if (handle) void handle.remove();
+  };
 }
 
 export async function scheduleTestNativeAlarm(delaySeconds = 5): Promise<boolean> {
@@ -294,8 +366,8 @@ export async function nativePickContacts(): Promise<Array<{ name: string; phone:
 export async function nativeCapturePhotoDataUrl(): Promise<string | null> {
   if (!isNativeApp()) return null;
   const perm = await Camera.checkPermissions();
-  if (perm.camera !== 'granted' || perm.photos !== 'granted') {
-    await Camera.requestPermissions({ permissions: ['camera', 'photos'] }).catch(() => undefined);
+  if (perm.camera !== 'granted') {
+    await Camera.requestPermissions({ permissions: ['camera'] }).catch(() => undefined);
   }
   const photo = await Camera.getPhoto({
     quality: 80,

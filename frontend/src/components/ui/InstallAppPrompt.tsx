@@ -296,7 +296,7 @@ export function InstallAppPrompt({
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <BrandLogo variant="app-badge" alt="Digidoost Web App" className="h-11 w-11" />
             <div className="min-w-0">
-              <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">{copy.title}</p>
+              <p className="line-clamp-2 text-xs font-extrabold leading-tight text-slate-900 dark:text-white">{copy.title}</p>
               <p className="line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">{copy.subtitle}</p>
             </div>
           </div>
