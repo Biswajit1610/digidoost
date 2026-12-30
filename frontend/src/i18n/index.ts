@@ -7,7 +7,7 @@ const resources = {
       app: {
         name: 'দিগিদোস্ত',
         appBadge: 'দিগিদোস্ত App',
-        tagline: 'আপনার সারাদিনের ডিজিটাল বন্ধু ও ওয়েব অ্যাপ',
+        tagline: 'Contact to Connection',
         mobileFooter: 'মোবাইল ও ডেস্কটপ পার্সোনাল কম্প্যানিয়ন • নিরাপদ ও ব্যক্তিগত',
       },
       navGroups: {
@@ -610,7 +610,7 @@ const resources = {
       app: {
         name: 'दिगीदोस्त',
         appBadge: 'दिगीदोस्त App',
-        tagline: 'आपका ऑल-डे डिजिटल दोस्त और पर्सनल असिस्टेंट वेब ऐप',
+        tagline: 'Contact to Connection',
         mobileFooter: 'मोबाइल और डेस्कटॉप पर्सनल साथी • सुरक्षित और निजी',
       },
       navGroups: {
@@ -1211,7 +1211,7 @@ const resources = {
       app: {
         name: 'Digidoost',
         appBadge: 'Digidoost App',
-        tagline: 'Your All-Day AI Friend & Personal Assistant Web App',
+        tagline: 'Contact to Connection',
         mobileFooter: 'Personal Companion Web App • Mobile & Desktop Ready • Private & Secure',
       },
       navGroups: {

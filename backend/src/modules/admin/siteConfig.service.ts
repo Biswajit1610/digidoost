@@ -411,7 +411,7 @@ async function runDefaultInit() {
         id: 'default',
         appName: 'Digidoost',
         appBadge: 'Digidoost App',
-        tagline: 'Your All-Day AI Friend & Personal Assistant Web App',
+        tagline: 'Contact to Connection',
         footerText: 'Mobile & Desktop Web App • Private & Secure',
         primaryColor: '#4f46e5',
         secondaryColor: '#0d9488',
