@@ -26,7 +26,6 @@ import {
   Search,
   Settings,
   Smartphone,
-  Sparkles,
   Sun,
   Trash2,
   Users,
@@ -43,6 +42,7 @@ import { formatDateTime } from '../utils/format';
 import { playNotificationChime, unlockAlarmAudio } from '../hooks/useVoice';
 import { LiveReminderMonitor } from '../components/reminders/LiveReminderMonitor';
 import { CommandPalette } from '../components/ui/CommandPalette';
+import { BrandLogo } from '../components/ui/BrandLogo';
 import { QuickVoicePaFab } from '../components/companion/QuickVoicePaFab';
 import { InstallAppPrompt } from '../components/ui/InstallAppPrompt';
 import { MobileSetupModal, shouldAutoShowMobileSetup } from '../components/mobile/MobileAccessPanel';
@@ -258,16 +258,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const renderSidebar = () => (
     <div className="flex h-full flex-col justify-between p-4">
       <div>
-        <Link to="/dashboard" className="mb-5 flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-md" style={{ background: 'linear-gradient(135deg, var(--brand-primary, #4f46e5), var(--brand-secondary, #0d9488))' }}>
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-base font-extrabold text-slate-900 dark:text-white">{brandBadge}</span>
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            </div>
-            <p className="truncate text-xs text-slate-600 dark:text-slate-300">{brandName} • {personaName}</p>
+        <Link to="/dashboard" className="mb-4 flex flex-col items-center gap-1.5 border-b border-slate-200/80 px-2 pb-4 pt-1 transition hover:opacity-95 dark:border-slate-800">
+          <BrandLogo variant="full" alt={brandName} className="h-24 w-auto max-w-[172px]" />
+          <div className="flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span className="truncate text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              {brandBadge} • {personaName}
+            </span>
           </div>
         </Link>
 
@@ -395,7 +392,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button type="button" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu" className="ui-btn-secondary h-9 w-9 shrink-0 p-0 sm:h-10 sm:w-10">
                 <Menu className="h-5 w-5" />
               </button>
-              <span className="max-w-[130px] truncate text-sm font-extrabold text-slate-900 dark:text-white sm:max-w-[180px] sm:text-base">{brandName}</span>
+              <Link to="/dashboard" className="flex min-w-0 items-center gap-2">
+                <BrandLogo variant="icon" alt={brandName} className="h-8 w-8 shrink-0" />
+                <span className="max-w-[115px] truncate text-sm font-extrabold text-slate-900 dark:text-white sm:max-w-[180px] sm:text-base">{brandName}</span>
+              </Link>
             </div>
 
             <form onSubmit={handleQuickAsk} className="hidden max-w-md flex-1 sm:flex">

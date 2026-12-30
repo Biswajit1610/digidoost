@@ -21,7 +21,6 @@ import {
   MessageSquare,
   Palette,
   Search,
-  Shield,
   Tag,
   TrendingUp,
   Users,
@@ -326,12 +325,10 @@ export function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,_rgba(79,70,229,0.22),_transparent_55%)] bg-slate-950 p-4">
         <form onSubmit={handleLogin} className="adm-card w-full max-w-md space-y-5 p-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-600 text-white shadow-lg">
-              <Shield className="h-6 w-6" />
-            </div>
+          <div className="flex flex-col items-center gap-2 border-b border-slate-800 pb-4 text-center">
+            <img src="/icons/logo-dark.png" alt="Digidoost" className="h-32 w-auto select-none object-contain" />
             <div>
-              <h1 className="text-xl font-extrabold text-white">Control Console</h1>
+              <h1 className="text-lg font-extrabold text-white">Control Console</h1>
               <p className="text-xs text-slate-400">Private SaaS Backoffice &amp; Live Viewer CMS</p>
             </div>
           </div>
@@ -398,9 +395,7 @@ export function App() {
     <div className="flex h-full flex-col justify-between p-4">
       <div>
         <div className="mb-6 flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-teal-600 text-white">
-            <Shield className="h-5 w-5" />
-          </div>
+          <img src="/icons/app-icon.png" alt="Digidoost" className="h-10 w-10 shrink-0 select-none object-contain" />
           <div>
             <p className="text-sm font-extrabold text-white">Digidoost Console</p>
             <p className="text-[11px] text-teal-400">SaaS Backoffice • Live CMS</p>
@@ -488,7 +483,10 @@ export function App() {
           <button type="button" onClick={() => setMobileNavOpen(true)} className="adm-btn-secondary p-2">
             <Menu className="h-5 w-5" />
           </button>
-          <span className="text-sm font-extrabold text-white">Digidoost Console</span>
+          <span className="flex items-center gap-2 text-sm font-extrabold text-white">
+            <img src="/icons/app-icon.png" alt="Digidoost" className="h-7 w-7 select-none object-contain" />
+            Digidoost Console
+          </span>
           <span className="w-9" />
         </header>
 

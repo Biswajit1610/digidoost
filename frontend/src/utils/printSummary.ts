@@ -96,9 +96,14 @@ export function openPrintableLifeSummary(data: ViewerExportPayload) {
     <button type="button" onclick="window.print()">Print / Save PDF</button>
   </div>
   <div class="wrap">
-    <div class="hero">
-      <h1>${esc(name)} — Personal Summary</h1>
-      <p>Generated ${esc(fmtDate(data.exportedAt || new Date().toISOString()))} • Timezone: ${esc(data.preferences?.timezone || 'Asia/Kolkata')}</p>
+    <div class="hero" style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+      <div>
+        <h1>${esc(name)} — Personal Summary</h1>
+        <p>Generated ${esc(fmtDate(data.exportedAt || new Date().toISOString()))} • Timezone: ${esc(data.preferences?.timezone || 'Asia/Kolkata')}</p>
+      </div>
+      <div style="background:#ffffff;border-radius:12px;padding:6px 8px;flex-shrink:0;">
+        <img src="${typeof window !== 'undefined' ? window.location.origin : ''}/icons/logo-light.png" alt="Digidoost" style="height:56px;width:auto;display:block;" />
+      </div>
     </div>
     <div class="kpis">
       <div class="kpi"><small>Income</small><b>${esc(fmtMoney(totalIncome))}</b></div>

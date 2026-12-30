@@ -79,12 +79,18 @@ export function LiveReminderMonitor() {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         const notifTitle = `${t('alarm.browserNoticeTitle')}: ${first.title}`;
         const notifBody = t('alarm.browserNoticeBody');
+        const notifOpts: NotificationOptions = {
+          body: notifBody,
+          tag: `alarm-${first.id}`,
+          icon: '/icons/icon-192.png',
+          badge: '/icons/favicon-64.png',
+        };
         if ('serviceWorker' in navigator) {
           void navigator.serviceWorker.ready
-            .then((reg) => reg.showNotification(notifTitle, { body: notifBody, tag: `alarm-${first.id}` }))
-            .catch(() => new Notification(notifTitle, { body: notifBody, tag: `alarm-${first.id}` }));
+            .then((reg) => reg.showNotification(notifTitle, notifOpts))
+            .catch(() => new Notification(notifTitle, notifOpts));
         } else {
-          new Notification(notifTitle, { body: notifBody, tag: `alarm-${first.id}` });
+          new Notification(notifTitle, notifOpts);
         }
       }
       speak(`${t('alarm.spokenPrefix')} ${first.title}`);

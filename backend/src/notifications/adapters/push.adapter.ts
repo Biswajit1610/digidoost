@@ -36,6 +36,8 @@ export async function sendWebPushNotification(params: {
         title: params.title,
         body: params.body,
         url: params.url || '/dashboard',
+        icon: '/icons/icon-192.png',
+        badge: '/icons/favicon-64.png',
       })
     );
     return { status: 'SENT', statusCode: res.statusCode };

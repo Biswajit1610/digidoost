@@ -29,6 +29,7 @@ import { FamilyCarePage } from './features/family/FamilyCarePage';
 import { CareTapPage } from './features/family/CareTapPage';
 import { CirclePage } from './features/circle/CirclePage';
 import { WellnessPage } from './features/wellness/WellnessPage';
+import { BrandLogo } from './components/ui/BrandLogo';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,8 +41,9 @@ function AppEntryGate() {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) {
     return (
-      <div className="app-backdrop flex min-h-screen items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
+      <div className="app-backdrop flex min-h-screen flex-col items-center justify-center gap-4">
+        <BrandLogo variant="icon" alt="Digidoost" className="h-16 w-16 animate-pulse" />
+        <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-indigo-600 border-t-transparent" />
       </div>
     );
   }
@@ -52,8 +54,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) {
     return (
-      <div className="app-backdrop flex min-h-screen items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
+      <div className="app-backdrop flex min-h-screen flex-col items-center justify-center gap-4">
+        <BrandLogo variant="icon" alt="Digidoost" className="h-16 w-16 animate-pulse" />
+        <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-indigo-600 border-t-transparent" />
       </div>
     );
   }
@@ -76,7 +79,7 @@ function MaintenanceBannerGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="app-backdrop flex min-h-screen items-center justify-center p-6">
         <div className="app-card max-w-md space-y-3 p-8 text-center">
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">{settings.appName}</h1>
+          <BrandLogo variant="full" alt={settings.appName} className="mx-auto mb-2 h-28 w-auto" />
           <p className="text-sm font-bold text-amber-600 dark:text-amber-400">Scheduled Maintenance in Progress</p>
           <p className="text-sm text-slate-600 dark:text-slate-300">
             {settings.maintenanceMessage || 'We are upgrading your workspace and will be back shortly.'}

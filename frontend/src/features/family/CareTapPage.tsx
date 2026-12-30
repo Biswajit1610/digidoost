@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Clock, HeartHandshake, PhoneCall } from 'lucide-react';
+import { CheckCircle2, Clock, PhoneCall } from 'lucide-react';
 import { api } from '../../services/api';
+import { BrandLogo } from '../../components/ui/BrandLogo';
 
 interface ZeroUiPayload {
   elderName: string;
@@ -63,7 +64,7 @@ export function CareTapPage() {
       <div className="mx-auto max-w-lg space-y-6">
         <div className="rounded-3xl bg-gradient-to-br from-indigo-600 to-teal-600 p-6 shadow-2xl">
           <div className="flex items-center gap-3">
-            <HeartHandshake className="h-9 w-9 text-white" />
+            <BrandLogo variant="app-badge" alt="Digidoost" className="h-12 w-12" />
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-indigo-100">Digidoost Zero-UI Mode</p>
               <h1 className="text-2xl font-extrabold">Hello, {data.elderName}</h1>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, MoreVertical, Share, Smartphone, X } from 'lucide-react';
+import { Download, MoreVertical, Share, X } from 'lucide-react';
 import { useMobileCapabilities } from '../../hooks/useMobileCapabilities';
+import { BrandLogo } from './BrandLogo';
 import { Modal } from './Primitives';
 
 function detectPlatform() {
@@ -164,9 +165,7 @@ export function InstallAppPrompt({
       <>
         <div className={`app-card flex items-center justify-between gap-3 border border-indigo-300/80 bg-gradient-to-r from-indigo-600/10 via-white to-teal-600/10 p-3.5 dark:border-indigo-700/80 dark:from-indigo-950/60 dark:via-slate-900 dark:to-teal-950/50 ${className}`}>
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-teal-600 text-white shadow-sm">
-              <Smartphone className="h-5 w-5" />
-            </div>
+            <BrandLogo variant="app-badge" alt="Digidoost Web App" className="h-11 w-11" />
             <div className="min-w-0">
               <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">{copy.title}</p>
               <p className="line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">{copy.subtitle}</p>
@@ -189,7 +188,7 @@ export function InstallAppPrompt({
     <>
       <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-300 bg-gradient-to-r from-indigo-600/10 to-teal-600/10 px-3.5 py-2.5 text-xs dark:border-indigo-700 ${className}`}>
         <div className="flex min-w-0 items-center gap-2 font-bold text-slate-900 dark:text-white">
-          <Download className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+          <BrandLogo variant="app-badge" alt="Digidoost Web App" className="h-7 w-7 rounded-lg p-0.5" />
           <span className="truncate sm:whitespace-normal">{copy.title}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">

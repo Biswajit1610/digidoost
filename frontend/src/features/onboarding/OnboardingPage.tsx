@@ -6,6 +6,7 @@ import { api, extractApiError } from '../../services/api';
 import { useAuth } from '../../app/AuthContext';
 import { useTheme } from '../../app/ThemeContext';
 import { AiOrb } from '../../components/companion/AiOrb';
+import { BrandLogo } from '../../components/ui/BrandLogo';
 import { detectBrowserTimezone } from '../../utils/format';
 import { DEFAULT_ENABLED_MODULES, EnabledModulesConfig } from '../../types';
 
@@ -64,6 +65,9 @@ export function OnboardingPage() {
   return (
     <div className="app-backdrop flex min-h-screen items-center justify-center p-4 sm:p-6">
       <div className="app-card w-full max-w-3xl p-6 sm:p-8">
+        <div className="mb-5 flex justify-center border-b border-slate-200/80 pb-4 dark:border-slate-800 sm:justify-start">
+          <BrandLogo variant="full" alt="Digidoost" className="h-24 w-auto sm:h-28" />
+        </div>
         <div className="flex flex-col items-center text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
           <AiOrb size="md" styleKey={avatarStyle} state="idle" />
           <div>

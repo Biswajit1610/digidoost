@@ -4,9 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Offline • Digidoost App</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <style>
       body { font-family: system-ui, sans-serif; background: #0A0E17; color: #F8FAFC; display: flex; min-height: 100vh; align-items: center; justify-content: center; margin: 0; padding: 24px; text-align: center; }
       .box { max-width: 420px; background: #121826; border: 1px solid #263147; border-radius: 24px; padding: 28px; }
+      .logo { width: 76px; height: 76px; object-fit: contain; margin: 0 auto 14px; display: block; }
       h1 { font-size: 20px; margin: 0 0 8px; }
       p { color: #CBD5E1; font-size: 14px; line-height: 1.6; }
       button { margin-top: 16px; background: #4F46E5; color: #fff; border: 0; border-radius: 12px; padding: 10px 20px; font-weight: 700; cursor: pointer; }
@@ -14,6 +16,7 @@
   </head>
   <body>
     <div class="box">
+      <img src="/icons/app-icon.png" alt="Digidoost" class="logo" />
       <h1>You Are Currently Offline</h1>
       <p>Once your internet connection returns, Digidoost will sync your latest ledger, medicines, calendar, and alarms.</p>
       <button onclick="location.reload()">Try Again</button>

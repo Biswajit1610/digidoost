@@ -387,10 +387,15 @@ function buildPrintableHtml(opts: PdfReportOptions): string {
   </div>
   <div class="page">
     <div class="hero">
-      <div>
-        <div class="brand-tag">Digidoost Report</div>
-        <h1>${escapeHtml(opts.title)}</h1>
-        ${opts.subtitle ? `<p>${escapeHtml(opts.subtitle)}</p>` : ''}
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div style="background:#ffffff;border-radius:12px;padding:6px;flex-shrink:0;">
+          <img src="${typeof window !== 'undefined' ? window.location.origin : ''}/icons/app-icon.png" alt="Digidoost" style="height:44px;width:44px;object-fit:contain;display:block;" />
+        </div>
+        <div>
+          <div class="brand-tag">Digidoost Report</div>
+          <h1>${escapeHtml(opts.title)}</h1>
+          ${opts.subtitle ? `<p>${escapeHtml(opts.subtitle)}</p>` : ''}
+        </div>
       </div>
       <div class="hero-right">
         <div><strong>Generated</strong></div>
