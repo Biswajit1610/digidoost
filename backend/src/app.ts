@@ -127,6 +127,21 @@ export function createApp() {
   app.use('/api/v1/wellness', requireAuth, enforceWritableSubscription, wellnessRoutes);
   app.use('/api/v1/ai', aiRoutes);
 
+  // Direct 1-tap Android APK download hosted from persistent uploads volume (no login required)
+  app.get('/downloads/digidoost.apk', (_req, res) => {
+    const apkPath = path.resolve(process.cwd(), 'uploads', 'digidoost.apk');
+    if (!fs.existsSync(apkPath)) {
+      return res.status(404).json({
+        success: false,
+        message: 'Android APK is being built. Please try again shortly or download from GitHub Releases.',
+      });
+    }
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', 'attachment; filename="Digidoost.apk"');
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.sendFile(apkPath);
+  });
+
   // Unified Single-Server Hosting: serve separate Admin Panel bundle at /admin/ and Viewer App at /
   // Zero links or references to /admin exist inside the Viewer App bundle.
   const adminDist = path.resolve(__dirname, '..', '..', 'admin-panel', 'dist');

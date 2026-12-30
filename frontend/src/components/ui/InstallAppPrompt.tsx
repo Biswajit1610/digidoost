@@ -292,21 +292,29 @@ export function InstallAppPrompt({
   if (variant === 'card') {
     return (
       <>
-        <div className={`app-card flex items-center justify-between gap-3 border border-indigo-300/80 bg-gradient-to-r from-indigo-600/10 via-white to-teal-600/10 p-3.5 dark:border-indigo-700/80 dark:from-indigo-950/60 dark:via-slate-900 dark:to-teal-950/50 ${className}`}>
-          <div className="flex min-w-0 items-center gap-3">
+        <div className={`app-card flex flex-wrap items-center justify-between gap-3 border border-indigo-300/80 bg-gradient-to-r from-indigo-600/10 via-white to-teal-600/10 p-3.5 dark:border-indigo-700/80 dark:from-indigo-950/60 dark:via-slate-900 dark:to-teal-950/50 ${className}`}>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <BrandLogo variant="app-badge" alt="Digidoost Web App" className="h-11 w-11" />
             <div className="min-w-0">
               <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">{copy.title}</p>
               <p className="line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">{copy.subtitle}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleInstallClick()}
-            className="ui-btn-primary shrink-0 px-3 py-2 text-[11px]"
-          >
-            <Download className="h-3.5 w-3.5" /> {copy.btn}
-          </button>
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void handleInstallClick()}
+              className="ui-btn-primary shrink-0 px-3 py-2 text-[11px]"
+            >
+              <Download className="h-3.5 w-3.5" /> {copy.btn}
+            </button>
+            <a
+              href="https://digidoost.com/downloads/digidoost.apk"
+              className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/70 bg-emerald-600 px-2.5 py-2 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-700"
+            >
+              <Download className="h-3.5 w-3.5" /> APK
+            </a>
+          </div>
         </div>
         {guideModal}
       </>
@@ -327,6 +335,12 @@ export function InstallAppPrompt({
           <button type="button" onClick={() => void handleInstallClick()} className="ui-btn-primary py-1.5 text-[11px]">
             <Download className="h-3.5 w-3.5" /> {copy.btn}
           </button>
+          <a
+            href="https://digidoost.com/downloads/digidoost.apk"
+            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-700"
+          >
+            <Download className="h-3.5 w-3.5" /> APK
+          </a>
           {sessionDismissKey && (
             <button
               type="button"

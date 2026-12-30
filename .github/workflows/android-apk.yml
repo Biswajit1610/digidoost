@@ -9,6 +9,9 @@ on:
       - 'frontend/**'
       - '.github/workflows/android-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
@@ -69,12 +72,26 @@ jobs:
       - name: Rename and stage APK
         run: |
           mkdir -p build-artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk build-artifacts/digidoost-android-debug.apk
-          ls -lh build-artifacts/digidoost-android-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk build-artifacts/digidoost-android.apk
+          ls -lh build-artifacts/digidoost-android.apk
 
       - name: Upload downloadable APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: digidoost-android-apk
-          path: frontend/build-artifacts/digidoost-android-debug.apk
+          path: frontend/build-artifacts/digidoost-android.apk
           retention-days: 30
+
+      - name: Publish direct public GitHub Release APK download
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: latest-apk
+          name: Digidoost Android App (APK)
+          body: |
+            Direct 1-tap Android APK build (Capacitor 7, API 35, Play-Store-friendly permissions).
+            - Primary Download: https://digidoost.com/downloads/digidoost.apk
+            - Mirror Download: click `digidoost-android.apk` below.
+          prerelease: false
+          make_latest: true
+          files: frontend/build-artifacts/digidoost-android.apk

@@ -10,6 +10,15 @@ import { ReminderItem } from '../types';
 const ALARM_CHANNEL_ID = 'digidoost-alarms';
 const SYNCED_IDS_STORAGE_KEY = 'dd_cap_alarm_ids';
 
+export type NativePermState = 'granted' | 'prompt' | 'denied' | 'unsupported';
+
+export interface NativePermissionSnapshot {
+  notifications: NativePermState;
+  location: NativePermState;
+  contacts: NativePermState;
+  camera: NativePermState;
+}
+
 let backButtonBound = false;
 let channelReady = false;
 
@@ -29,6 +38,13 @@ export function getNativePlatform(): string {
   }
 }
 
+function normalizePerm(raw: string | undefined): NativePermState {
+  if (!raw) return 'prompt';
+  if (raw === 'granted') return 'granted';
+  if (raw === 'denied') return 'denied';
+  return 'prompt';
+}
+
 /** Deterministic positive 31-bit integer ID from a reminder UUID so re-syncs replace instead of duplicating. */
 function hashReminderId(id: string): number {
   let hash = 0;
@@ -36,6 +52,56 @@ function hashReminderId(id: string): number {
     hash = (hash * 31 + id.charCodeAt(i)) | 0;
   }
   return (Math.abs(hash) % 2_000_000_000) + 1;
+}
+
+export async function ensureNativeAlarmChannel(): Promise<void> {
+  if (!isNativeApp() || getNativePlatform() !== 'android' || channelReady) return;
+  try {
+    await LocalNotifications.createChannel({
+      id: ALARM_CHANNEL_ID,
+      name: 'Digidoost Alarms & Reminders',
+      description: 'Exact alarms, medicine alerts, and scheduled reminders.',
+      importance: 5,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: '#4F46E5',
+    });
+    channelReady = true;
+  } catch {
+    // ignore channel setup errors
+  }
+}
+
+export async function getNativePermissionStates(): Promise<NativePermissionSnapshot> {
+  if (!isNativeApp()) {
+    return {
+      notifications: 'unsupported',
+      location: 'unsupported',
+      contacts: 'unsupported',
+      camera: 'unsupported',
+    };
+  }
+  const [notif, loc, con, cam] = await Promise.all([
+    LocalNotifications.checkPermissions().catch(() => ({ display: 'prompt' })),
+    Geolocation.checkPermissions().catch(() => ({ location: 'prompt', coarseLocation: 'prompt' })),
+    Contacts.checkPermissions().catch(() => ({ contacts: 'prompt' })),
+    Camera.checkPermissions().catch(() => ({ camera: 'prompt', photos: 'prompt' })),
+  ]);
+
+  const locState =
+    loc.location === 'granted' || loc.coarseLocation === 'granted'
+      ? 'granted'
+      : loc.location === 'denied' && loc.coarseLocation === 'denied'
+      ? 'denied'
+      : 'prompt';
+
+  return {
+    notifications: normalizePerm(notif.display),
+    location: locState,
+    contacts: normalizePerm(con.contacts),
+    camera: normalizePerm(cam.camera),
+  };
 }
 
 export async function ensureNativeAlarmPermissions(): Promise<boolean> {
@@ -47,22 +113,55 @@ export async function ensureNativeAlarmPermissions(): Promise<boolean> {
       const req = await LocalNotifications.requestPermissions();
       display = req.display;
     }
-
-    if (getNativePlatform() === 'android' && !channelReady) {
-      await LocalNotifications.createChannel({
-        id: ALARM_CHANNEL_ID,
-        name: 'Digidoost Alarms & Reminders',
-        description: 'Exact alarms, medicine alerts, and scheduled reminders.',
-        importance: 5,
-        visibility: 1,
-        vibration: true,
-        lights: true,
-        lightColor: '#4F46E5',
-      });
-      channelReady = true;
-    }
-
+    await ensureNativeAlarmChannel();
     return display === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+export async function requestNativeCameraPermission(): Promise<NativePermState> {
+  if (!isNativeApp()) return 'unsupported';
+  try {
+    const req = await Camera.requestPermissions({ permissions: ['camera', 'photos'] });
+    return normalizePerm(req.camera);
+  } catch {
+    return 'denied';
+  }
+}
+
+export async function requestAllNativePermissions(): Promise<NativePermissionSnapshot> {
+  if (!isNativeApp()) {
+    return getNativePermissionStates();
+  }
+  await ensureNativeAlarmPermissions().catch(() => false);
+  await Geolocation.requestPermissions().catch(() => undefined);
+  await Contacts.requestPermissions().catch(() => undefined);
+  await Camera.requestPermissions({ permissions: ['camera', 'photos'] }).catch(() => undefined);
+  return getNativePermissionStates();
+}
+
+export async function scheduleTestNativeAlarm(delaySeconds = 5): Promise<boolean> {
+  if (!isNativeApp()) return false;
+  try {
+    const granted = await ensureNativeAlarmPermissions();
+    if (!granted) return false;
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: 999_001,
+          title: '⏰ Digidoost Native Alarm Test',
+          body: 'Your Android OS alarm & vibration are working perfectly!',
+          channelId: ALARM_CHANNEL_ID,
+          schedule: {
+            at: new Date(Date.now() + delaySeconds * 1000),
+            allowWhileIdle: true,
+          },
+          extra: { route: '/reminders' },
+        },
+      ],
+    });
+    return true;
   } catch {
     return false;
   }
@@ -98,7 +197,6 @@ export async function syncNativeAlarms(reminders: ReminderItem[]): Promise<void>
       prevIds = [];
     }
 
-    // Cancel any alarms we previously scheduled so edits/completions/deletions stay clean
     const toCancel = Array.from(new Set([...prevIds, ...nextIds]));
     if (toCancel.length > 0) {
       await LocalNotifications.cancel({

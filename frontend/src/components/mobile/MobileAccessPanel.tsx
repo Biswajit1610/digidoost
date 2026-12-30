@@ -3,8 +3,11 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
+  AlarmClockCheck,
   BellRing,
+  Camera,
   CheckCircle2,
+  Download,
   MapPin,
   Mic,
   Music2,
@@ -18,6 +21,15 @@ import {
   Vibrate,
   Volume2,
 } from 'lucide-react';
+import {
+  ensureNativeAlarmPermissions,
+  getNativePermissionStates,
+  isNativeApp,
+  nativeCapturePhotoDataUrl,
+  requestAllNativePermissions,
+  requestNativeCameraPermission,
+  scheduleTestNativeAlarm,
+} from '../../utils/nativeBridge';
 import {
   AlarmToneId,
   BUILTIN_ALARM_TONES,
@@ -288,10 +300,22 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
     const dme = DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
     return typeof dme.requestPermission === 'function' ? 'prompt' : 'granted';
   });
+  const [contactsPerm, setContactsPerm] = useState<PermState>(() => (isNativeApp() ? 'prompt' : 'unsupported'));
+  const [cameraPerm, setCameraPerm] = useState<PermState>(() => (isNativeApp() ? 'prompt' : 'unsupported'));
   const [soundTested, setSoundTested] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const isAndroidApk = isNativeApp();
+  const apkDownloadUrl = 'https://digidoost.com/downloads/digidoost.apk';
 
   useEffect(() => {
+    if (isNativeApp()) {
+      void getNativePermissionStates().then((snap) => {
+        setNotifPerm(snap.notifications);
+        setLocPerm(snap.location);
+        setContactsPerm(snap.contacts);
+        setCameraPerm(snap.camera);
+      });
+    }
     if (typeof navigator === 'undefined' || !('permissions' in navigator)) return;
     const query = async (name: PermissionName, setter: (s: PermState) => void) => {
       try {
@@ -303,7 +327,7 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
       }
     };
     void query('microphone' as PermissionName, setMicPerm);
-    void query('geolocation' as PermissionName, setLocPerm);
+    if (!isNativeApp()) void query('geolocation' as PermissionName, setLocPerm);
   }, []);
 
   const copy = {
@@ -365,9 +389,58 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
 
   const requestNotif = async () => {
     unlockAlarmAudioCtx();
+    if (isNativeApp()) {
+      const ok = await ensureNativeAlarmPermissions();
+      setNotifPerm(ok ? 'granted' : 'denied');
+      return;
+    }
     if (typeof Notification === 'undefined') return;
     const p = await Notification.requestPermission();
     setNotifPerm(p as PermState);
+  };
+
+  const requestContacts = async () => {
+    if (isNativeApp()) {
+      await caps.pickPhoneContacts(true);
+      const snap = await getNativePermissionStates();
+      setContactsPerm(snap.contacts);
+    }
+  };
+
+  const requestCamera = async () => {
+    if (isNativeApp()) {
+      const state = await requestNativeCameraPermission();
+      setCameraPerm(state);
+      if (state === 'granted') {
+        setStatusMsg(lang === 'bn' ? 'ক্যামেরা পারমিশন চালু হয়েছে!' : lang === 'hi' ? 'कैमरा परमिशन चालू हो गई!' : 'Camera permission granted!');
+        setTimeout(() => setStatusMsg(null), 2200);
+      }
+      return;
+    }
+    await nativeCapturePhotoDataUrl().catch(() => null);
+  };
+
+  const handleTestNativeAlarm = async () => {
+    const ok = await scheduleTestNativeAlarm(5);
+    if (ok) {
+      setNotifPerm('granted');
+      setStatusMsg(
+        lang === 'bn'
+          ? '৫ সেকেন্ড পর আসল Android অ্যালার্ম বাজবে! অ্যাপ মিনিমাইজ বা স্ক্রিন লক করে দেখুন।'
+          : lang === 'hi'
+          ? '5 सेकंड बाद असली Android अलार्म बजेगा! ऐप बंद या स्क्रीन लॉक करके देखें।'
+          : 'Native Android alarm scheduled in 5 seconds! Minimize or lock your phone to test.'
+      );
+      setTimeout(() => setStatusMsg(null), 5000);
+    } else {
+      setStatusMsg(
+        lang === 'bn'
+          ? 'আগে Notification পারমিশন চালু করুন।'
+          : lang === 'hi'
+          ? 'पहले Notification परमिशन चालू करें।'
+          : 'Please allow Notifications first.'
+      );
+    }
   };
 
   const requestMic = async () => {
@@ -413,6 +486,15 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
   };
 
   const handleEnableBundle = async () => {
+    if (isNativeApp()) {
+      const snap = await requestAllNativePermissions();
+      setNotifPerm(snap.notifications);
+      setLocPerm(snap.location);
+      setContactsPerm(snap.contacts);
+      setCameraPerm(snap.camera);
+      await testSoundAndVibrate();
+      return;
+    }
     await requestNotif();
     await testSoundAndVibrate();
   };
@@ -432,17 +514,63 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
-            <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{copy.title}</h3>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{copy.title}</h3>
+              {isAndroidApk ? (
+                <Badge variant="emerald">Android App (Capacitor)</Badge>
+              ) : (
+                <Badge variant="indigo">Web Mode</Badge>
+              )}
+            </div>
             {!compact && <p className="text-[11px] text-slate-600 dark:text-slate-300">{copy.subtitle}</p>}
           </div>
         </div>
       </div>
 
+      {!isAndroidApk && (
+        <div className="app-subcard flex flex-wrap items-center justify-between gap-2.5 border border-emerald-300/80 bg-emerald-50/70 p-3 dark:border-emerald-800 dark:bg-emerald-950/40">
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
+              {lang === 'bn' ? 'আসল Android APK অ্যাপ ডাউনলোড করুন' : lang === 'hi' ? 'असली Android APK ऐप डाउनलोड करें' : 'Download Native Android APK'}
+            </p>
+            <p className="text-[11px] text-emerald-800/90 dark:text-emerald-300/90">
+              {lang === 'bn'
+                ? 'বন্ধ স্ক্রিনে আসল অ্যালার্ম, ভাইব্রেশন, GPS, কন্ট্যাক্টস ও ক্যামেরা পারমিশনসহ।'
+                : lang === 'hi'
+                ? 'बंद स्क्रीन पर असली अलार्म, वाइब्रेशन, GPS, कॉन्टैक्ट्स और कैमरा परमिशन के साथ।'
+                : 'Exact OS alarms, vibration, GPS, phonebook contacts & camera permissions.'}
+            </p>
+          </div>
+          <a href={apkDownloadUrl} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow hover:bg-emerald-700">
+            <Download className="h-3.5 w-3.5" />
+            {lang === 'bn' ? 'APK ডাউনলোড' : lang === 'hi' ? 'APK डाउनलोड' : 'Download APK'}
+          </a>
+        </div>
+      )}
+
       <InstallAppPrompt variant="card" />
 
       <button type="button" onClick={() => void handleEnableBundle()} className="ui-btn-primary h-10 w-full text-xs">
-        <BellRing className="h-4 w-4" /> {copy.enableAll}
+        <BellRing className="h-4 w-4" />{' '}
+        {isAndroidApk
+          ? lang === 'bn'
+            ? 'সব Android পারমিশন চালু করুন (Alarm, GPS, Contacts, Camera)'
+            : lang === 'hi'
+            ? 'सभी Android परमिशन चालू करें (Alarm, GPS, Contacts, Camera)'
+            : 'Allow All Android Permissions (Alarm, GPS, Contacts, Camera)'
+          : copy.enableAll}
       </button>
+
+      {isAndroidApk && (
+        <button type="button" onClick={() => void handleTestNativeAlarm()} className="ui-btn-secondary h-10 w-full border-indigo-400 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+          <AlarmClockCheck className="h-4 w-4" />
+          {lang === 'bn'
+            ? '৫ সেকেন্ড পর আসল Android অ্যালার্ম টেস্ট করুন'
+            : lang === 'hi'
+            ? '5 सेकंड बाद असली Android अलार्म टेस्ट करें'
+            : 'Test Real Android OS Alarm (5 sec)'}
+        </button>
+      )}
 
       {statusMsg && (
         <div className="rounded-xl bg-emerald-100 px-3 py-2 text-center text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
@@ -514,10 +642,34 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
             <Users className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
             <span className="truncate text-xs font-bold text-slate-900 dark:text-white">{copy.contactsLabel}</span>
           </div>
-          <Link to="/mobile-hub" className="ui-btn-secondary px-2.5 py-1 text-[11px]">
-            {copy.openHub}
-          </Link>
+          <div className="flex items-center gap-1.5">
+            {isAndroidApk && contactsPerm !== 'granted' && (
+              <button type="button" onClick={() => void requestContacts()} className="ui-btn-secondary px-2.5 py-1 text-[11px]">
+                {copy.allow}
+              </button>
+            )}
+            {isAndroidApk && contactsPerm === 'granted' && renderBadge('granted')}
+            <Link to="/mobile-hub" className="ui-btn-secondary px-2.5 py-1 text-[11px]">
+              {copy.openHub}
+            </Link>
+          </div>
         </div>
+
+        {isAndroidApk && (
+          <div className="app-subcard flex items-center justify-between gap-2 p-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Camera className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+              <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                {lang === 'bn' ? 'ক্যামেরা ও রসিদ ফটো' : lang === 'hi' ? 'कैमरा और रसीद फोटो' : 'Camera & Receipt Photos'}
+              </span>
+            </div>
+            {cameraPerm === 'granted' ? renderBadge('granted') : (
+              <button type="button" onClick={() => void requestCamera()} className="ui-btn-secondary px-2.5 py-1 text-[11px]">
+                {copy.allow}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="border-t border-slate-200 pt-4 dark:border-slate-700">

@@ -1,8 +1,10 @@
 # Digidoost — Personal Digital Companion Platform (Production Guide)
 
 > **Live Website (Viewer / Customer Web App & PWA):** https://digidoost.com/
+> **Download Android App (APK — Direct 1-Tap):** https://digidoost.com/downloads/digidoost.apk
+> **GitHub Release Mirror (Android APK):** https://github.com/Biswajit1610/digidoost/releases/latest/download/digidoost-android.apk
 > **Private Admin Console (Hidden — zero links inside Viewer):** https://digidoost.com/admin/
-> **Repository Visibility:** **Private** (`https://github.com/Biswajit1610/digidoost`)
+> **Repository:** `https://github.com/Biswajit1610/digidoost`
 
 Digidoost is a multilingual (**Bengali / Hindi / English**), installable **Web App & PWA** that acts as an all-day personal companion: notes & multi-date alarms, daily income/expense khata & budgets, debts & repayments ledger, medicine & routine alarms, day-by-day calendar, tasks, family/elder/child care hub, encrypted health vault, personal circle CRM, wellness & live phone step counter, neural voice assistant (`bn-IN` / `hi-IN` / `en-IN`), live web search, instant translation, and a completely separate SaaS Admin Control Console with live CMS, subscription plans, UPI approval workflow, referral commission ledger, and CSV/Excel/Unicode-PDF exports.
 
@@ -35,7 +37,12 @@ Core principle: **AI understands. Backend executes. MySQL 8.0+ stores. Scheduler
 ### A. Customer Web App (`https://digidoost.com/`)
 1. Open **`https://digidoost.com/`** on mobile or desktop browser.
 2. Click **Create a free account** (`/register`) to register a real user account (starts on the 30-day Free Trial plan by default; clean production DB has zero demo users).
-3. **Install as a Web App (PWA):**
+3. **Install as a Native Android App (Capacitor APK) — Direct Download:**
+   - **Direct Link:** [Download Digidoost.apk](https://digidoost.com/downloads/digidoost.apk) *(Mirror: [GitHub Release APK](https://github.com/Biswajit1610/digidoost/releases/latest/download/digidoost-android.apk))*
+   - Tap the downloaded `Digidoost.apk` on your Android phone, allow **"Install unknown apps"** when prompted, and install.
+   - Open **Settings → Phone Access & Ringtone** inside the app to see **`Android App (Capacitor)`** mode, tap **Allow All Android Permissions** (Notifications/Exact Alarms, Vibration, GPS, Contacts, Camera), and press **Test Real Android OS Alarm (5 sec)**.
+   - *(Note: Play-Store-friendly debug APK; excludes `READ_CALL_LOG` and private WhatsApp chat reads due to OS/Play Store policies.)*
+4. **Or Install as a Web App (PWA):**
    - **Android (Chrome / Edge):** Tap the **`Install App`** banner at the top (or browser menu -> `Install app` / `Add to Home Screen`).
    - **iPhone (Safari):** Tap **Share** -> **`Add to Home Screen`**.
    - **Desktop (Chrome / Edge):** Click the install icon in the address bar -> **`Install`**.
