@@ -13,6 +13,7 @@ import {
   ChevronDown,
   Clock,
   CreditCard,
+  Download,
   Footprints,
   HandCoins,
   HeartHandshake,
@@ -46,9 +47,10 @@ import { CommandPalette } from '../components/ui/CommandPalette';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import { QuickVoicePaFab } from '../components/companion/QuickVoicePaFab';
 import { QuickSideDock } from '../components/companion/QuickSideDock';
-import { InstallAppPrompt } from '../components/ui/InstallAppPrompt';
+import { ANDROID_APK_URL, ANDROID_APK_VERSION, InstallAppPrompt } from '../components/ui/InstallAppPrompt';
 import { MobileSetupModal, shouldAutoShowMobileSetup } from '../components/mobile/MobileAccessPanel';
 import { useMobileCapabilities } from '../hooks/useMobileCapabilities';
+import { isNativeApp } from '../utils/nativeBridge';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -340,6 +342,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="mt-5 space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-700">
         {!caps.isStandalone && <InstallAppPrompt variant="button" />}
+
+        {!isNativeApp() && (
+          <a
+            href={ANDROID_APK_URL}
+            download="Digidoost.apk"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/70 bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+          >
+            <Download className="h-4 w-4 shrink-0" />
+            <span>
+              {lang === 'bn'
+                ? `অ্যান্ড্রয়েড অ্যাপ (${ANDROID_APK_VERSION})`
+                : lang === 'hi'
+                ? `एंड्रॉइड ऐप (${ANDROID_APK_VERSION})`
+                : `Download Android App (${ANDROID_APK_VERSION})`}
+            </span>
+          </a>
+        )}
 
         <button
           type="button"

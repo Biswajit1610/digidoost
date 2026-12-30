@@ -49,7 +49,7 @@ import {
 } from '../../utils/alarmAudio';
 import { useMobileCapabilities } from '../../hooks/useMobileCapabilities';
 import { Badge, Modal } from '../ui/Primitives';
-import { InstallAppPrompt } from '../ui/InstallAppPrompt';
+import { ANDROID_APK_URL, ANDROID_APK_VERSION, InstallAppPrompt } from '../ui/InstallAppPrompt';
 
 type PermState = 'granted' | 'prompt' | 'denied' | 'unsupported';
 
@@ -310,7 +310,7 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
   const [soundTested, setSoundTested] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const isAndroidApk = isNativeApp();
-  const apkDownloadUrl = 'https://digidoost.com/downloads/digidoost.apk';
+  const apkDownloadUrl = ANDROID_APK_URL;
 
   const refreshNativePermissions = async () => {
     if (!isNativeApp()) return;
@@ -590,7 +590,11 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
         <div className="app-subcard flex flex-wrap items-center justify-between gap-2.5 border border-emerald-300/80 bg-emerald-50/70 p-3 dark:border-emerald-800 dark:bg-emerald-950/40">
           <div className="min-w-0">
             <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
-              {lang === 'bn' ? 'আসল Android APK অ্যাপ ডাউনলোড করুন' : lang === 'hi' ? 'असली Android APK ऐप डाउनलोड करें' : 'Download Native Android APK'}
+              {lang === 'bn'
+                ? `আসল Android APK অ্যাপ ডাউনলোড করুন (${ANDROID_APK_VERSION})`
+                : lang === 'hi'
+                ? `असली Android APK ऐप डाउनलोड करें (${ANDROID_APK_VERSION})`
+                : `Download Native Android APK (${ANDROID_APK_VERSION})`}
             </p>
             <p className="text-[11px] text-emerald-800/90 dark:text-emerald-300/90">
               {lang === 'bn'
@@ -600,14 +604,22 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
                 : 'Exact OS alarms, vibration, GPS, phonebook contacts & camera permissions.'}
             </p>
           </div>
-          <a href={apkDownloadUrl} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow hover:bg-emerald-700">
+          <a
+            href={apkDownloadUrl}
+            download="Digidoost.apk"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow hover:bg-emerald-700"
+          >
             <Download className="h-3.5 w-3.5" />
-            {lang === 'bn' ? 'APK ডাউনলোড' : lang === 'hi' ? 'APK डाउनलोड' : 'Download APK'}
+            {lang === 'bn'
+              ? `APK ডাউনলোড (${ANDROID_APK_VERSION})`
+              : lang === 'hi'
+              ? `APK डाउनलोड (${ANDROID_APK_VERSION})`
+              : `Download APK (${ANDROID_APK_VERSION})`}
           </a>
         </div>
       )}
 
-      <InstallAppPrompt variant="card" />
+      <InstallAppPrompt variant="card" showApk={false} />
 
       <button type="button" onClick={() => void handleEnableBundle()} className="ui-btn-primary h-10 w-full text-xs">
         <BellRing className="h-4 w-4" />{' '}

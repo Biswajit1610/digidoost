@@ -2,8 +2,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CheckCircle2, Copy, Download, ExternalLink, MoreVertical, Share, X } from 'lucide-react';
 import { useMobileCapabilities } from '../../hooks/useMobileCapabilities';
+import { isNativeApp } from '../../utils/nativeBridge';
 import { BrandLogo } from './BrandLogo';
 import { Modal } from './Primitives';
+
+export const ANDROID_APK_URL = 'https://digidoost.com/downloads/digidoost.apk';
+export const ANDROID_APK_VERSION = 'v1.1';
 
 function detectPlatform() {
   if (typeof navigator === 'undefined') {
@@ -22,10 +26,12 @@ function detectPlatform() {
 export function InstallAppPrompt({
   variant = 'banner',
   sessionDismissKey,
+  showApk = true,
   className = '',
 }: {
   variant?: 'card' | 'banner' | 'button' | 'chip';
   sessionDismissKey?: string;
+  showApk?: boolean;
   className?: string;
 }) {
   const { i18n } = useTranslation();
@@ -44,6 +50,7 @@ export function InstallAppPrompt({
   const lang = i18n.language.startsWith('bn') ? 'bn' : i18n.language.startsWith('hi') ? 'hi' : 'en';
   const { isIos, isAndroid, isInAppBrowser } = detectPlatform();
   const siteUrl = typeof window !== 'undefined' ? window.location.origin : 'https://digidoost.com';
+  const canShowApk = showApk && !isNativeApp();
 
   const copy = {
     en: {
@@ -78,6 +85,8 @@ export function InstallAppPrompt({
       androidStep2: 'Select "Install app" or "Add to Home screen".',
       androidStep3: 'Tap "Install" — DigiDoost appears right on your Home Screen!',
       openChromeBtn: 'Open in Chrome',
+      apkBtn: `Android APK ${ANDROID_APK_VERSION}`,
+      apkModalNote: `Prefer the Android app? Download Digidoost APK (${ANDROID_APK_VERSION}) directly:`,
       gotIt: 'Got It',
     },
     bn: {
@@ -112,6 +121,8 @@ export function InstallAppPrompt({
       androidStep2: '"Install app" অথবা "Add to Home screen" সিলেক্ট করুন।',
       androidStep3: '"Install" চাপলেই হোম স্ক্রিনে DigiDoost অ্যাপ চলে আসবে!',
       openChromeBtn: 'Chrome-এ খুলুন',
+      apkBtn: `অ্যান্ড্রয়েড অ্যাপ ${ANDROID_APK_VERSION}`,
+      apkModalNote: `সরাসরি Android অ্যাপ নিতে চাইলে Digidoost APK (${ANDROID_APK_VERSION}) ডাউনলোড করুন:`,
       gotIt: 'বুঝেছি',
     },
     hi: {
@@ -146,6 +157,8 @@ export function InstallAppPrompt({
       androidStep2: '"Install app" या "Add to Home screen" चुनें।',
       androidStep3: '"Install" पर टैप करें — होम स्क्रीन पर आइकन आ जाएगा!',
       openChromeBtn: 'Chrome में खोलें',
+      apkBtn: `एंड्रॉइड ऐप ${ANDROID_APK_VERSION}`,
+      apkModalNote: `सीधे Android ऐप के लिए Digidoost APK (${ANDROID_APK_VERSION}) डाउनलोड करें:`,
       gotIt: 'समझ गया',
     },
   }[lang];
@@ -244,6 +257,18 @@ export function InstallAppPrompt({
             </div>
           </>
         )}
+        {canShowApk && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 text-center dark:border-emerald-800/80 dark:bg-emerald-950/40">
+            <p className="mb-1.5 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200">{copy.apkModalNote}</p>
+            <a
+              href={ANDROID_APK_URL}
+              download="Digidoost.apk"
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
+            >
+              <Download className="h-3.5 w-3.5" /> {copy.apkBtn}
+            </a>
+          </div>
+        )}
         <button type="button" onClick={() => setGuideOpen(false)} className="ui-btn-primary h-10 w-full text-xs">
           {copy.gotIt}
         </button>
@@ -292,28 +317,31 @@ export function InstallAppPrompt({
   if (variant === 'card') {
     return (
       <>
-        <div className={`app-card flex flex-wrap items-center justify-between gap-3 border border-indigo-300/80 bg-gradient-to-r from-indigo-600/10 via-white to-teal-600/10 p-3.5 dark:border-indigo-700/80 dark:from-indigo-950/60 dark:via-slate-900 dark:to-teal-950/50 ${className}`}>
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <BrandLogo variant="app-badge" alt="Digidoost Web App" className="h-11 w-11" />
+        <div className={`app-card space-y-2.5 border border-indigo-300/80 bg-gradient-to-r from-indigo-600/10 via-white to-teal-600/10 p-3.5 dark:border-indigo-700/80 dark:from-indigo-950/60 dark:via-slate-900 dark:to-teal-950/50 ${className}`}>
+          <div className="flex min-w-0 items-center gap-3">
+            <BrandLogo variant="app-badge" alt="Digidoost Web App" className="h-11 w-11 shrink-0" />
             <div className="min-w-0">
               <p className="line-clamp-2 text-xs font-extrabold leading-tight text-slate-900 dark:text-white">{copy.title}</p>
               <p className="line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">{copy.subtitle}</p>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void handleInstallClick()}
-              className="ui-btn-primary shrink-0 px-3 py-2 text-[11px]"
+              className="ui-btn-primary flex-1 whitespace-nowrap px-3 py-2 text-xs"
             >
               <Download className="h-3.5 w-3.5" /> {copy.btn}
             </button>
-            <a
-              href="https://digidoost.com/downloads/digidoost.apk"
-              className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/70 bg-emerald-600 px-2.5 py-2 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-700"
-            >
-              <Download className="h-3.5 w-3.5" /> APK
-            </a>
+            {canShowApk && (
+              <a
+                href={ANDROID_APK_URL}
+                download="Digidoost.apk"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/70 bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" /> {copy.apkBtn}
+              </a>
+            )}
           </div>
         </div>
         {guideModal}
@@ -331,16 +359,19 @@ export function InstallAppPrompt({
             <p className="hidden text-[11px] font-normal text-slate-600 dark:text-slate-300 sm:block">{copy.subtitle}</p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button type="button" onClick={() => void handleInstallClick()} className="ui-btn-primary py-1.5 text-[11px]">
             <Download className="h-3.5 w-3.5" /> {copy.btn}
           </button>
-          <a
-            href="https://digidoost.com/downloads/digidoost.apk"
-            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-700"
-          >
-            <Download className="h-3.5 w-3.5" /> APK
-          </a>
+          {canShowApk && (
+            <a
+              href={ANDROID_APK_URL}
+              download="Digidoost.apk"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-700"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" /> {copy.apkBtn}
+            </a>
+          )}
           {sessionDismissKey && (
             <button
               type="button"
