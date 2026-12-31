@@ -66,7 +66,7 @@ export function DailyTasksFlash({
     const addUnique = (entry: QueueEntry) => {
       const titleKey = `${entry.kind}:${entry.sourceId}`;
       const normTitle = entry.title.trim().toLowerCase();
-      if (seen.has(titleKey) || (entry.kind === 'TASK' && seen.has(`title:${normTitle}`))) return;
+      if (seen.has(titleKey) || (normTitle && seen.has(`title:${normTitle}`))) return;
       seen.add(titleKey);
       if (normTitle) seen.add(`title:${normTitle}`);
       entries.push(entry);
