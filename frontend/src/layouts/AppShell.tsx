@@ -28,9 +28,11 @@ import {
   Search,
   Settings,
   Smartphone,
+  Sparkles,
   Sun,
   Trash2,
   Users,
+  Wallet,
   Wifi,
   WifiOff,
   X,
@@ -220,19 +222,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       isLocked: Boolean(item.requiredFeature && ent?.features && ent.features[item.requiredFeature] === false),
     }));
 
-  const groupOrder: Array<{ id: string; label: string }> = [
-    { id: 'companion', label: t('navGroups.companion') },
-    { id: 'family', label: t('navGroups.family') },
-    { id: 'circle', label: t('navGroups.circle') },
-    { id: 'wellness', label: t('navGroups.wellness') },
-    { id: 'money', label: t('navGroups.money') },
-    { id: 'system', label: t('navGroups.system') },
+  const groupOrder: Array<{
+    id: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    tone: string;
+  }> = [
+    { id: 'companion', label: t('navGroups.companion'), icon: Sparkles, tone: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
+    { id: 'family', label: t('navGroups.family'), icon: HeartHandshake, tone: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' },
+    { id: 'circle', label: t('navGroups.circle'), icon: Users, tone: 'bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300' },
+    { id: 'wellness', label: t('navGroups.wellness'), icon: Activity, tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
+    { id: 'money', label: t('navGroups.money'), icon: Wallet, tone: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
+    { id: 'system', label: t('navGroups.system'), icon: Settings, tone: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
   ];
 
   const navGroups = groupOrder
     .map((g) => ({
       id: g.id,
       label: g.label,
+      icon: g.icon,
+      tone: g.tone,
       items: sourceNav.filter((item) => item.group === g.id),
     }))
     .filter((g) => g.items.length > 0);
@@ -278,6 +287,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {navGroups.map((group) => {
             const isExpanded = openGroup === group.id;
             const hasActiveRoute = group.items.some((item) => location.pathname === item.to);
+            const GroupIcon = group.icon;
             return (
               <div
                 key={group.id}
@@ -291,14 +301,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => setOpenGroup((prev) => (prev === group.id ? null : group.id))}
                   aria-expanded={isExpanded}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
                 >
-                  <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-2.5">
                     <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${
-                        hasActiveRoute ? 'bg-emerald-500' : isExpanded ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-slate-600'
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
+                        hasActiveRoute || isExpanded
+                          ? 'bg-gradient-to-br from-indigo-600 to-teal-600 text-white shadow-sm'
+                          : group.tone
                       }`}
-                    />
+                    >
+                      <GroupIcon className="h-3.5 w-3.5" />
+                    </span>
                     <span className="text-xs font-extrabold leading-snug tracking-wide text-slate-800 dark:text-slate-100">
                       {group.label}
                     </span>

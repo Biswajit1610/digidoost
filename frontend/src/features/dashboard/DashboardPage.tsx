@@ -348,12 +348,13 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Daily Task Flash Banner + Auto Popup (shows today's tasks OR prompts to schedule if empty) */}
+      {/* Daily Task Top Card (shows first open task with Done/Update OR quick-add prompt when empty) */}
       <DailyTasksFlash
         todayDate={data.todayDate}
         timelineItems={timelineList}
         pendingTasks={data.pendingTasks}
         medicinesCount={medicinesList.length}
+        onRefresh={invalidateDashboardAll}
       />
 
       {/* Modern Hero Banner, Readiness Ring, Utilities, Editable Phrases Carousel & 1-Tap Life Hub */}
