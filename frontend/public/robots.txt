@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
+Allow: /favicon.ico
+Allow: /icons/
 Disallow: /admin/
 Disallow: /api/
+
+Sitemap: https://digidoost.com/sitemap.xml
