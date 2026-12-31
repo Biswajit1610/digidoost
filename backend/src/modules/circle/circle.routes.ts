@@ -5,13 +5,64 @@ import { prisma } from '../../config/prisma';
 import { requireAuth } from '../../middleware/auth';
 import { validateRequest } from '../../middleware/validate';
 import { asyncHandler } from '../../utils/asyncHandler';
-import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors';
+import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors';
 import { paramStr } from '../../utils/request';
 import { safeTimezone } from '../../utils/timezone';
 import { createReminderRecord } from '../reminders/reminders.service';
 
 const router = Router();
 router.use(requireAuth);
+
+export const BUILTIN_CIRCLE_GROUPS = [
+  { code: 'FAMILY', name: 'Family', defaultFrequencyDays: 15, sortOrder: 1 },
+  { code: 'FRIEND', name: 'Friend', defaultFrequencyDays: 15, sortOrder: 2 },
+  { code: 'BUSINESS', name: 'Business', defaultFrequencyDays: 15, sortOrder: 3 },
+  { code: 'OTHERS', name: 'Others', defaultFrequencyDays: 30, sortOrder: 4 },
+] as const;
+
+export function normalizeCircleGroupCode(raw: string | undefined | null): string {
+  const upper = (raw || 'FRIEND').trim().toUpperCase();
+  if (upper === 'WORK') return 'BUSINESS';
+  if (upper === 'RELATIVE') return 'OTHERS';
+  return upper;
+}
+
+export async function ensureUserCircleGroups(userId: string) {
+  const existing = await prisma.circleGroup.findMany({
+    where: { userId },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+  });
+  if (existing.length > 0) return existing;
+
+  for (const g of BUILTIN_CIRCLE_GROUPS) {
+    await prisma.circleGroup.upsert({
+      where: { userId_code: { userId, code: g.code } },
+      update: {},
+      create: {
+        userId,
+        code: g.code,
+        name: g.name,
+        defaultFrequencyDays: g.defaultFrequencyDays,
+        isDefault: true,
+        sortOrder: g.sortOrder,
+      },
+    });
+  }
+  return prisma.circleGroup.findMany({
+    where: { userId },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+  });
+}
+
+const circleGroupCreateSchema = z.object({
+  name: z.string().trim().min(1).max(64),
+  defaultFrequencyDays: z.number().int().min(1).max(365).default(15),
+});
+
+const circleGroupUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(64).optional(),
+  defaultFrequencyDays: z.number().int().min(1).max(365).optional(),
+});
 
 const circleContactSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -20,13 +71,15 @@ const circleContactSchema = z.object({
   upiId: z.string().max(120).nullable().optional(),
   email: z.string().email().max(255).nullable().optional(),
   relationship: z.string().max(64).nullable().optional(),
-  circleGroup: z.enum(['FAMILY', 'FRIEND', 'RELATIVE', 'WORK']).default('FRIEND'),
+  circleGroup: z.string().trim().min(1).max(64).default('FRIEND'),
   birthday: z.string().regex(/^\d{2}-\d{2}$|^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   anniversary: z.string().regex(/^\d{2}-\d{2}$|^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  contactFrequencyDays: z.number().int().min(1).max(365).default(30),
+  contactFrequencyDays: z.number().int().min(1).max(365).optional(),
   lastContactedAt: z.string().datetime().nullable().optional(),
   notes: z.string().max(1000).nullable().optional(),
 });
+
+const circleContactPatchSchema = circleContactSchema.partial();
 
 const scheduleGreetingSchema = z.object({
   occasion: z.enum(['BIRTHDAY', 'ANNIVERSARY', 'CHECKIN', 'SOCIAL_POST']).default('CHECKIN'),
@@ -54,6 +107,84 @@ function daysUntilNextMonthDay(mmddOrIso: string | null | undefined, tz: string)
 }
 
 router.get(
+  '/groups',
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const groups = await ensureUserCircleGroups(req.user.id);
+    res.json({ success: true, data: { items: groups } });
+  })
+);
+
+router.post(
+  '/groups',
+  validateRequest({ body: circleGroupCreateSchema }),
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const existing = await ensureUserCircleGroups(req.user.id);
+    const slugBase = req.body.name
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 32);
+    const code = `${slugBase || 'GROUP'}_${Date.now().toString(36).slice(-4).toUpperCase()}`;
+
+    const group = await prisma.circleGroup.create({
+      data: {
+        userId: req.user.id,
+        name: req.body.name,
+        code,
+        defaultFrequencyDays: req.body.defaultFrequencyDays,
+        isDefault: false,
+        sortOrder: existing.length + 1,
+      },
+    });
+    res.status(201).json({ success: true, data: { group } });
+  })
+);
+
+router.patch(
+  '/groups/:id',
+  validateRequest({ body: circleGroupUpdateSchema }),
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const group = await prisma.circleGroup.findUnique({ where: { id: paramStr(req) } });
+    if (!group) throw new NotFoundError('Group not found');
+    if (group.userId !== req.user.id) throw new ForbiddenError();
+
+    const updated = await prisma.circleGroup.update({
+      where: { id: group.id },
+      data: {
+        ...(req.body.name !== undefined ? { name: req.body.name } : {}),
+        ...(req.body.defaultFrequencyDays !== undefined ? { defaultFrequencyDays: req.body.defaultFrequencyDays } : {}),
+      },
+    });
+    res.json({ success: true, data: { group: updated } });
+  })
+);
+
+router.delete(
+  '/groups/:id',
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const group = await prisma.circleGroup.findUnique({ where: { id: paramStr(req) } });
+    if (!group) throw new NotFoundError('Group not found');
+    if (group.userId !== req.user.id) throw new ForbiddenError();
+    if (group.isDefault) {
+      throw new BadRequestError('Built-in groups (Family, Friend, Business, Others) cannot be deleted.');
+    }
+
+    await prisma.$transaction([
+      prisma.contact.updateMany({
+        where: { userId: req.user.id, circleGroup: group.code },
+        data: { circleGroup: 'OTHERS' },
+      }),
+      prisma.circleGroup.delete({ where: { id: group.id } }),
+    ]);
+    res.json({ success: true, data: { deleted: true } });
+  })
+);
+
+router.get(
   '/',
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
@@ -61,7 +192,8 @@ router.get(
     const tz = safeTimezone(pref?.timezone);
     const now = Date.now();
 
-    const [contacts, interactions] = await Promise.all([
+    const [groups, contacts, interactions] = await Promise.all([
+      ensureUserCircleGroups(req.user.id),
       prisma.contact.findMany({
         where: { userId: req.user.id },
         orderBy: [{ name: 'asc' }],
@@ -69,11 +201,12 @@ router.get(
       prisma.contactInteraction.findMany({
         where: { userId: req.user.id },
         orderBy: [{ createdAt: 'desc' }],
-        take: 250,
+        take: 400,
         include: { contact: { select: { name: true, phone: true, circleGroup: true } } },
       }),
     ]);
 
+    const groupByCode = new Map(groups.map((g) => [g.code, g]));
     const statsByContact = new Map<
       string,
       { callCount: number; whatsappCount: number; smsCount: number; manualCount: number; totalInteractions: number; lastChannel: string | null; lastInteractionAt: string | null }
@@ -115,42 +248,72 @@ router.get(
     }
 
     const enriched = contacts.map((c) => {
-      const refDate = c.lastContactedAt || c.createdAt;
-      const daysSinceContact = Math.max(0, Math.floor((now - refDate.getTime()) / 86400_000));
-      const isOverdueContact = daysSinceContact >= (c.contactFrequencyDays || 30);
+      const normalizedGroup = normalizeCircleGroupCode(c.circleGroup);
+      const matchedGroup = groupByCode.get(normalizedGroup) || groupByCode.get(c.circleGroup);
+      const freqDays = c.contactFrequencyDays || matchedGroup?.defaultFrequencyDays || 15;
+      const st = statsByContact.get(c.id);
+      const totalInt = st?.totalInteractions ?? 0;
+
+      // Only treated as contacted if an explicit interaction or lastContactedAt was recorded!
+      const refIso = st?.lastInteractionAt || (c.lastContactedAt ? c.lastContactedAt.toISOString() : null);
+      const hasEverConnected = Boolean(refIso || totalInt > 0);
+      const daysSinceContact = refIso ? Math.max(0, Math.floor((now - new Date(refIso).getTime()) / 86400_000)) : null;
+
+      const isConnected = Boolean(hasEverConnected && daysSinceContact !== null && daysSinceContact < freqDays);
+      const isOverdueContact = !isConnected;
+      const daysRemaining = isConnected && daysSinceContact !== null ? Math.max(0, freqDays - daysSinceContact) : 0;
+
       const daysToBirthday = daysUntilNextMonthDay(c.birthday, tz);
       const daysToAnniversary = daysUntilNextMonthDay(c.anniversary, tz);
-      const st = statsByContact.get(c.id);
 
       return {
         ...c,
-        daysSinceContact,
+        circleGroup: matchedGroup?.code || normalizedGroup,
+        groupName: matchedGroup?.name || normalizedGroup,
+        contactFrequencyDays: freqDays,
+        daysSinceContact: daysSinceContact ?? 0,
+        hasEverConnected,
+        isConnected,
         isOverdueContact,
+        daysRemaining,
         daysToBirthday,
         daysToAnniversary,
         callCount: st?.callCount ?? 0,
         whatsappCount: st?.whatsappCount ?? 0,
         smsCount: st?.smsCount ?? 0,
         manualCount: st?.manualCount ?? 0,
-        totalInteractions: st?.totalInteractions ?? 0,
+        totalInteractions: totalInt,
         lastChannel: st?.lastChannel ?? null,
         lastInteractionAt: st?.lastInteractionAt ?? null,
       };
     });
 
-    const overdueCount = enriched.filter((c) => c.isOverdueContact).length;
+    const connectedCount = enriched.filter((c) => c.isConnected).length;
+    const notConnectedCount = enriched.length - connectedCount;
     const contactedCount = enriched.filter((c) => c.totalInteractions > 0).length;
+    const connectionRatePct = enriched.length > 0 ? Math.round((connectedCount / enriched.length) * 100) : 0;
     const upcomingEventsCount = enriched.filter(
       (c) =>
         (c.daysToBirthday !== null && c.daysToBirthday <= 30) ||
         (c.daysToAnniversary !== null && c.daysToAnniversary <= 30)
     ).length;
 
+    const groupsWithStats = groups.map((g) => {
+      const members = enriched.filter((c) => c.circleGroup === g.code);
+      const grpConnected = members.filter((c) => c.isConnected).length;
+      return {
+        ...g,
+        totalCount: members.length,
+        connectedCount: grpConnected,
+        notConnectedCount: members.length - grpConnected,
+      };
+    });
+
     const recentInteractions = interactions.slice(0, 20).map((i) => ({
       id: i.id,
       contactId: i.contactId,
       contactName: i.contact.name,
-      circleGroup: i.contact.circleGroup,
+      circleGroup: normalizeCircleGroupCode(i.contact.circleGroup),
       channel: i.channel,
       note: i.note,
       createdAt: i.createdAt.toISOString(),
@@ -159,17 +322,21 @@ router.get(
     res.json({
       success: true,
       data: {
+        groups: groupsWithStats,
         contacts: enriched,
         recentInteractions,
         summary: {
           totalContacts: enriched.length,
+          connectedCount,
+          notConnectedCount,
+          connectionRatePct,
           contactedCount,
           totalCalls,
           totalWhatsApp,
           totalSms,
           totalManual,
           totalInteractions: totalCalls + totalWhatsApp + totalSms + totalManual,
-          overdueCount,
+          overdueCount: notConnectedCount,
           upcomingEventsCount,
         },
       },
@@ -182,7 +349,12 @@ router.post(
   validateRequest({ body: circleContactSchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
-    const lastContactedAt = req.body.lastContactedAt ? new Date(req.body.lastContactedAt) : new Date();
+    const groups = await ensureUserCircleGroups(req.user.id);
+    const code = normalizeCircleGroupCode(req.body.circleGroup);
+    const matchedGroup = groups.find((g) => g.code === code) || groups.find((g) => g.code === req.body.circleGroup);
+    const freqDays = req.body.contactFrequencyDays ?? matchedGroup?.defaultFrequencyDays ?? 15;
+    const explicitLast = req.body.lastContactedAt ? new Date(req.body.lastContactedAt) : null;
+
     const contact = await prisma.contact.upsert({
       where: { userId_name: { userId: req.user.id, name: req.body.name } },
       update: {
@@ -191,11 +363,11 @@ router.post(
         upiId: req.body.upiId ?? undefined,
         email: req.body.email ?? undefined,
         relationship: req.body.relationship ?? undefined,
-        circleGroup: req.body.circleGroup,
+        circleGroup: matchedGroup?.code || code,
         birthday: req.body.birthday ?? undefined,
         anniversary: req.body.anniversary ?? undefined,
-        contactFrequencyDays: req.body.contactFrequencyDays,
-        ...(req.body.lastContactedAt ? { lastContactedAt } : {}),
+        contactFrequencyDays: freqDays,
+        ...(explicitLast ? { lastContactedAt: explicitLast } : {}),
         notes: req.body.notes ?? undefined,
       },
       create: {
@@ -206,16 +378,64 @@ router.post(
         upiId: req.body.upiId ?? null,
         email: req.body.email ?? null,
         relationship: req.body.relationship ?? null,
-        circleGroup: req.body.circleGroup,
+        circleGroup: matchedGroup?.code || code,
         birthday: req.body.birthday ?? null,
         anniversary: req.body.anniversary ?? null,
-        contactFrequencyDays: req.body.contactFrequencyDays,
-        lastContactedAt,
+        contactFrequencyDays: freqDays,
+        // Start newly added contacts as Not Connected (red) until an actual Call/WhatsApp/SMS or explicit mark!
+        lastContactedAt: explicitLast,
         notes: req.body.notes ?? null,
       },
     });
 
     res.status(201).json({ success: true, data: { contact } });
+  })
+);
+
+router.patch(
+  '/contacts/:id',
+  validateRequest({ body: circleContactPatchSchema }),
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const existing = await prisma.contact.findUnique({ where: { id: paramStr(req) } });
+    if (!existing) throw new NotFoundError('Contact not found');
+    if (existing.userId !== req.user.id) throw new ForbiddenError();
+
+    const groups = await ensureUserCircleGroups(req.user.id);
+    let nextGroup = existing.circleGroup;
+    if (req.body.circleGroup) {
+      const code = normalizeCircleGroupCode(req.body.circleGroup);
+      const matched = groups.find((g) => g.code === code) || groups.find((g) => g.code === req.body.circleGroup);
+      nextGroup = matched?.code || code;
+    }
+
+    const updated = await prisma.contact.update({
+      where: { id: existing.id },
+      data: {
+        ...(req.body.name !== undefined ? { name: req.body.name } : {}),
+        ...(req.body.phone !== undefined ? { phone: req.body.phone, whatsappNumber: req.body.whatsappNumber ?? req.body.phone } : {}),
+        ...(req.body.relationship !== undefined ? { relationship: req.body.relationship } : {}),
+        ...(req.body.circleGroup !== undefined ? { circleGroup: nextGroup } : {}),
+        ...(req.body.birthday !== undefined ? { birthday: req.body.birthday } : {}),
+        ...(req.body.anniversary !== undefined ? { anniversary: req.body.anniversary } : {}),
+        ...(req.body.contactFrequencyDays !== undefined ? { contactFrequencyDays: req.body.contactFrequencyDays } : {}),
+        ...(req.body.notes !== undefined ? { notes: req.body.notes } : {}),
+      },
+    });
+    res.json({ success: true, data: { contact: updated } });
+  })
+);
+
+router.delete(
+  '/contacts/:id',
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const existing = await prisma.contact.findUnique({ where: { id: paramStr(req) } });
+    if (!existing) throw new NotFoundError('Contact not found');
+    if (existing.userId !== req.user.id) throw new ForbiddenError();
+
+    await prisma.contact.delete({ where: { id: existing.id } });
+    res.json({ success: true, data: { deleted: true } });
   })
 );
 
@@ -268,7 +488,7 @@ router.post(
           userId: req.user.id,
           contactId: contact.id,
           channel: 'MANUAL',
-          note: 'Marked contacted',
+          note: 'Marked connected',
           createdAt: now,
         },
       }),

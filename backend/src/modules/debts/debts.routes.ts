@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../config/prisma';
 import { requireAuth } from '../../middleware/auth';
+import { requireFeature } from '../../middleware/subscriptionGuard';
 import { validateRequest } from '../../middleware/validate';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../utils/errors';
@@ -123,6 +124,7 @@ router.post(
 
 router.get(
   '/',
+  requireFeature('finance', 'Debts & Financial Wallet is locked on the Free plan. Upgrade or unlock from Admin Panel.'),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
     const result = await debtsService.getDebtSummaryAndLedger(req.user.id);
@@ -132,6 +134,7 @@ router.get(
 
 router.post(
   '/',
+  requireFeature('finance', 'Debts & Financial Wallet is locked on the Free plan. Upgrade or unlock from Admin Panel.'),
   validateRequest({ body: createDebtSchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
@@ -161,6 +164,7 @@ router.post(
 
 router.post(
   '/:id/payments',
+  requireFeature('finance', 'Debts & Financial Wallet is locked on the Free plan. Upgrade or unlock from Admin Panel.'),
   validateRequest({ body: paymentSchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
@@ -179,6 +183,7 @@ router.post(
 
 router.delete(
   '/:id',
+  requireFeature('finance', 'Debts & Financial Wallet is locked on the Free plan. Upgrade or unlock from Admin Panel.'),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
     const existing = await prisma.debt.findUnique({

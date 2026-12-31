@@ -253,6 +253,17 @@ async function executeLocalCompanionIntelligence(params: {
       },
     });
     outcomes.push(debtOut);
+    if (debtOut.status === 'FAILED') {
+      return {
+        reply:
+          lang === 'en'
+            ? `🔒 **Financial Wallet Locked** — ${debtOut.error || 'Upgrade or contact Admin to unlock Finance & Debts.'}`
+            : lang === 'hi'
+            ? `🔒 **फाइनेंशियल वॉलेट लॉक है** — अनलॉक करने के लिए प्लान अपग्रेड करें या एडमिन से संपर्क करें।`
+            : `🔒 **ফিন্যান্সিয়াল ওয়ালেট লক করা আছে** — চালু করতে Settings থেকে প্ল্যান আপগ্রেড করুন বা অ্যাডমিনের সাথে যোগাযোগ করুন।`,
+        toolOutcomes: outcomes,
+      };
+    }
     const noteOut = await executeControlledTool({
       userId: params.userId,
       toolName: 'create_note',
@@ -342,6 +353,17 @@ async function executeLocalCompanionIntelligence(params: {
         },
       });
       outcomes.push(txOut);
+      if (txOut.status === 'FAILED') {
+        return {
+          reply:
+            lang === 'en'
+              ? `🔒 **Financial Wallet Locked** — ${txOut.error || 'Upgrade or contact Admin to unlock Finance & Khata.'}`
+              : lang === 'hi'
+              ? `🔒 **फाइनेंशियल वॉलेट लॉक है** — अनलॉक करने के लिए प्लान अपग्रेड करें या एडमिन से संपर्क करें।`
+              : `🔒 **ফিন্যান্সিয়াল ওয়ালেট লক করা আছে** — চালু করতে Settings থেকে প্ল্যান আপগ্রেড করুন বা অ্যাডমিনের সাথে যোগাযোগ করুন।`,
+          toolOutcomes: outcomes,
+        };
+      }
     }
 
     const noteOut = await executeControlledTool({

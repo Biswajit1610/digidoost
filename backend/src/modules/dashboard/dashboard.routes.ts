@@ -5,6 +5,7 @@ import { requireAuth } from '../../middleware/auth';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { UnauthorizedError } from '../../utils/errors';
 import { getDayWindowUtc, getUserLocalDateString, safeTimezone } from '../../utils/timezone';
+import { getEffectiveEntitlements } from '../admin/siteConfig.service';
 import { getFinanceReport } from '../finance/finance.service';
 import { getDebtSummaryAndLedger } from '../debts/debts.service';
 import { getDayPlan } from '../calendar/calendar.service';
@@ -22,6 +23,9 @@ router.get(
     const { startUtc, endUtc } = getDayWindowUtc(tz);
     const todayStr = getUserLocalDateString(tz);
 
+    const entitlements = await getEffectiveEntitlements(userId);
+    const financeEnabled = entitlements.features.finance !== false;
+
     const [
       upcomingReminders,
       pendingTasks,
@@ -34,6 +38,8 @@ router.get(
       unreadNotifications,
       persona,
       todayPlan,
+      circleContacts,
+      circleInteractions,
     ] = await Promise.all([
       prisma.reminder.findMany({
         where: { userId, status: { in: ['PENDING', 'SNOOZED', 'TRIGGERED'] } },
@@ -62,7 +68,36 @@ router.get(
       prisma.notification.count({ where: { userId, isRead: false } }),
       prisma.aiPersona.findFirst({ where: { userId, isActive: true }, orderBy: { createdAt: 'desc' } }),
       getDayPlan(userId, todayStr),
+      prisma.contact.findMany({
+        where: { userId },
+        select: { id: true, contactFrequencyDays: true, lastContactedAt: true },
+      }),
+      prisma.contactInteraction.findMany({
+        where: { userId },
+        select: { contactId: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 250,
+      }),
     ]);
+
+    const latestByContact = new Map<string, Date>();
+    for (const ci of circleInteractions) {
+      if (!latestByContact.has(ci.contactId)) latestByContact.set(ci.contactId, ci.createdAt);
+    }
+    const nowMs = Date.now();
+    let circleConnectedCount = 0;
+    for (const c of circleContacts) {
+      const ref = latestByContact.get(c.id) || c.lastContactedAt;
+      if (ref) {
+        const diffDays = Math.max(0, Math.floor((nowMs - ref.getTime()) / 86400_000));
+        if (diffDays < (c.contactFrequencyDays || 15)) circleConnectedCount += 1;
+      }
+    }
+    const contactConnection = {
+      totalContacts: circleContacts.length,
+      connectedCount: circleConnectedCount,
+      notConnectedCount: Math.max(0, circleContacts.length - circleConnectedCount),
+    };
 
     const normalizedRoutines = routines.map((r) => {
       const doseTimes =
@@ -89,21 +124,36 @@ router.get(
         ? [
             `আসন্ন রিমাইন্ডার ${upcomingReminders.length}টি এবং সক্রিয় কাজ ${pendingTasks.length}টি রয়েছে।`,
             `আজকের রুটিন সম্পন্ন: ${completedRoutinesToday}/${routines.length}টি।`,
-            `এই মাসের আয় ${financeReport.currency} ${financeReport.currentMonth.income} এবং খরচ ${financeReport.currency} ${financeReport.currentMonth.expense}।`,
-            `পাওনা (Receivable): ${financeReport.currency} ${debtReport.summary.totalLentOutstanding}, দেনা (Payable): ${financeReport.currency} ${debtReport.summary.totalBorrowedOutstanding}।`,
+            `কনট্যাক্ট-টু-কানেকশন: ${contactConnection.connectedCount}/${contactConnection.totalContacts} জন সংযুক্ত।`,
+            ...(financeEnabled
+              ? [
+                  `এই মাসের আয় ${financeReport.currency} ${financeReport.currentMonth.income} এবং খরচ ${financeReport.currency} ${financeReport.currentMonth.expense}।`,
+                  `পাওনা (Receivable): ${financeReport.currency} ${debtReport.summary.totalLentOutstanding}, দেনা (Payable): ${financeReport.currency} ${debtReport.summary.totalBorrowedOutstanding}।`,
+                ]
+              : []),
           ]
         : locale === 'hi'
         ? [
             `आपके ${upcomingReminders.length} आगामी अलार्म और ${pendingTasks.length} लंबित कार्य हैं।`,
             `आज की दिनचर्या पूर्ण: ${completedRoutinesToday}/${routines.length}।`,
-            `इस महीने आय ${financeReport.currency} ${financeReport.currentMonth.income} और खर्च ${financeReport.currency} ${financeReport.currentMonth.expense} है।`,
-            `लेना बाकी: ${financeReport.currency} ${debtReport.summary.totalLentOutstanding}, देना बाकी: ${financeReport.currency} ${debtReport.summary.totalBorrowedOutstanding}।`,
+            `कॉन्टैक्ट-टू-कनेक्शन: ${contactConnection.connectedCount}/${contactConnection.totalContacts} लोग जुड़े हुए हैं।`,
+            ...(financeEnabled
+              ? [
+                  `इस महीने आय ${financeReport.currency} ${financeReport.currentMonth.income} और खर्च ${financeReport.currency} ${financeReport.currentMonth.expense} है।`,
+                  `लेना बाकी: ${financeReport.currency} ${debtReport.summary.totalLentOutstanding}, देना बाकी: ${financeReport.currency} ${debtReport.summary.totalBorrowedOutstanding}।`,
+                ]
+              : []),
           ]
         : [
             `You have ${upcomingReminders.length} upcoming reminders and ${pendingTasks.length} pending tasks.`,
             `Today's routines completed: ${completedRoutinesToday}/${routines.length}.`,
-            `Monthly income ${financeReport.currency} ${financeReport.currentMonth.income} vs expense ${financeReport.currency} ${financeReport.currentMonth.expense}.`,
-            `Receivable: ${financeReport.currency} ${debtReport.summary.totalLentOutstanding}, Payable: ${financeReport.currency} ${debtReport.summary.totalBorrowedOutstanding}.`,
+            `Contact to Connection: ${contactConnection.connectedCount}/${contactConnection.totalContacts} connected.`,
+            ...(financeEnabled
+              ? [
+                  `Monthly income ${financeReport.currency} ${financeReport.currentMonth.income} vs expense ${financeReport.currency} ${financeReport.currentMonth.expense}.`,
+                  `Receivable: ${financeReport.currency} ${debtReport.summary.totalLentOutstanding}, Payable: ${financeReport.currency} ${debtReport.summary.totalBorrowedOutstanding}.`,
+                ]
+              : []),
           ];
 
     res.json({
@@ -123,7 +173,13 @@ router.get(
           completedToday: completedRoutinesToday,
           totalActive: routines.length,
         },
-        finance: financeReport,
+        contactConnection,
+        finance: financeEnabled
+          ? financeReport
+          : {
+              ...financeReport,
+              locked: true,
+            },
         debts: debtReport.summary,
         recentNotes,
         todayMedicines,

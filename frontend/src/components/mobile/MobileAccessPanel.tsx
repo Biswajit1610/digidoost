@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Activity,
   AlarmClockCheck,
+  BatteryCharging,
   BellRing,
   Camera,
   CheckCircle2,
@@ -23,11 +24,13 @@ import {
 } from 'lucide-react';
 import {
   ensureNativeAlarmPermissions,
+  getNativeBatteryUnrestricted,
   getNativePermissionStates,
   isNativeApp,
   nativeCapturePhotoDataUrl,
   onNativeAppResume,
   openExactAlarmSettings,
+  openNativeBatterySettings,
   requestAllNativePermissions,
   requestNativeCameraPermission,
   requestNativeContactsPermission,
@@ -307,6 +310,7 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
   const [contactsPerm, setContactsPerm] = useState<PermState>(() => (isNativeApp() ? 'prompt' : 'unsupported'));
   const [cameraPerm, setCameraPerm] = useState<PermState>(() => (isNativeApp() ? 'prompt' : 'unsupported'));
   const [exactAlarmPerm, setExactAlarmPerm] = useState<PermState>(() => (isNativeApp() ? 'prompt' : 'unsupported'));
+  const [batteryUnrestricted, setBatteryUnrestricted] = useState<boolean | null>(() => getNativeBatteryUnrestricted());
   const [soundTested, setSoundTested] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const isAndroidApk = isNativeApp();
@@ -320,6 +324,7 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
     setLocPerm(snap.location);
     setContactsPerm(snap.contacts);
     setCameraPerm(snap.camera);
+    setBatteryUnrestricted(getNativeBatteryUnrestricted());
   };
 
   useEffect(() => {
@@ -672,6 +677,30 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
             </div>
             {exactAlarmPerm === 'granted' ? renderBadge('granted') : (
               <button type="button" onClick={() => void requestExactAlarm()} className="ui-btn-secondary px-2.5 py-1 text-[11px]">
+                {lang === 'bn' ? 'সেটিংস খুলুন' : lang === 'hi' ? 'सेटिंग्स खोलें' : 'Allow'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {isAndroidApk && batteryUnrestricted !== null && (
+          <div className="app-subcard flex items-center justify-between gap-2 p-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <BatteryCharging className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                {lang === 'bn'
+                  ? 'ব্যাটারি সেভার বন্ধ (ব্যাকগ্রাউন্ড অ্যালার্ম)'
+                  : lang === 'hi'
+                  ? 'बैटरी सेवर बंद (बैकग्राउंड अलार्म)'
+                  : 'Unrestricted Battery (Background Alarms)'}
+              </span>
+            </div>
+            {batteryUnrestricted ? renderBadge('granted') : (
+              <button
+                type="button"
+                onClick={() => openNativeBatterySettings()}
+                className="ui-btn-secondary px-2.5 py-1 text-[11px]"
+              >
                 {lang === 'bn' ? 'সেটিংস খুলুন' : lang === 'hi' ? 'सेटिंग्स खोलें' : 'Allow'}
               </button>
             )}

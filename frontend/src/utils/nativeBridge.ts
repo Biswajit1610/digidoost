@@ -377,6 +377,37 @@ export async function nativeCapturePhotoDataUrl(): Promise<string | null> {
   return photo.dataUrl || null;
 }
 
+export function getNativeBatteryUnrestricted(): boolean | null {
+  if (!isNativeApp() || getNativePlatform() !== 'android') return null;
+  try {
+    const bridge = (window as Window & {
+      DigidoostNative?: { isIgnoringBatteryOptimizations?: () => boolean };
+    }).DigidoostNative;
+    if (bridge?.isIgnoringBatteryOptimizations) {
+      return Boolean(bridge.isIgnoringBatteryOptimizations());
+    }
+  } catch {
+    // ignore bridge check failure
+  }
+  return null;
+}
+
+export function openNativeBatterySettings(): boolean {
+  if (!isNativeApp() || getNativePlatform() !== 'android') return false;
+  try {
+    const bridge = (window as Window & {
+      DigidoostNative?: { openBatterySettings?: () => void };
+    }).DigidoostNative;
+    if (bridge?.openBatterySettings) {
+      bridge.openBatterySettings();
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
 export function bindNativeBackButton(): void {
   if (!isNativeApp() || backButtonBound) return;
   backButtonBound = true;

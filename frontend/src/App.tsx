@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Lock } from 'lucide-react';
 import { AuthProvider, useAuth } from './app/AuthContext';
 import { SiteConfigProvider, useSiteConfig } from './app/SiteConfigContext';
 import { ThemeProvider } from './app/ThemeContext';
@@ -65,11 +66,49 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function ProtectedAppPage({ children }: { children: React.ReactNode }) {
+function ProtectedAppPage({
+  children,
+  requiredFeature,
+}: {
+  children: React.ReactNode;
+  requiredFeature?: string;
+}) {
   return (
     <ProtectedRoute>
-      <AppShell>{children}</AppShell>
+      <AppShell>
+        {requiredFeature ? <FeatureGate feature={requiredFeature}>{children}</FeatureGate> : children}
+      </AppShell>
     </ProtectedRoute>
+  );
+}
+
+function FeatureGate({ feature, children }: { feature: string; children: React.ReactNode }) {
+  const { user } = useAuth();
+  const isLocked = user?.entitlements?.features?.[feature] === false;
+  if (!isLocked) return <>{children}</>;
+
+  return (
+    <div className="mx-auto max-w-lg py-10">
+      <div className="app-card space-y-4 border-2 border-amber-300/80 p-6 text-center dark:border-amber-700/70">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
+          <Lock className="h-7 w-7" />
+        </div>
+        <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+          Financial Wallet Locked (Free Plan)
+        </h2>
+        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          Personal Finance, Khata, Budgets &amp; Debts Ledger are locked on the Free plan. Upgrade to a paid plan or ask Admin to unlock Financial Wallet for your account.
+        </p>
+        <div className="flex flex-wrap justify-center gap-2 pt-2">
+          <Link to="/settings" className="ui-btn-primary h-10 px-5 text-xs">
+            View Plans &amp; Unlock
+          </Link>
+          <Link to="/circle" className="ui-btn-secondary h-10 px-4 text-xs">
+            Friend &amp; Family Relationship
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -131,8 +170,8 @@ export function App() {
                   <Route path="/reminders" element={<ProtectedAppPage><RemindersPage /></ProtectedAppPage>} />
                   <Route path="/tasks" element={<ProtectedAppPage><TasksPage /></ProtectedAppPage>} />
                   <Route path="/calendar" element={<ProtectedAppPage><CalendarPage /></ProtectedAppPage>} />
-                  <Route path="/finance" element={<ProtectedAppPage><FinancePage /></ProtectedAppPage>} />
-                  <Route path="/debts" element={<ProtectedAppPage><DebtsPage /></ProtectedAppPage>} />
+                  <Route path="/finance" element={<ProtectedAppPage requiredFeature="finance"><FinancePage /></ProtectedAppPage>} />
+                  <Route path="/debts" element={<ProtectedAppPage requiredFeature="finance"><DebtsPage /></ProtectedAppPage>} />
                   <Route path="/routines" element={<ProtectedAppPage><RoutinesPage /></ProtectedAppPage>} />
                   <Route path="/medicines" element={<ProtectedAppPage><MedicinesPage /></ProtectedAppPage>} />
                   <Route path="/notes" element={<ProtectedAppPage><NotesMemoryPage /></ProtectedAppPage>} />

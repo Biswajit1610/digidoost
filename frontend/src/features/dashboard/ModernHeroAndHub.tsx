@@ -11,21 +11,23 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   Copy,
   Droplets,
   Footprints,
   HeartHandshake,
+  Lock,
   Pause,
   Pill,
   Play,
   Plus,
   Quote,
   RotateCcw,
-  Sparkles,
   Timer,
   Users,
   Wallet,
 } from 'lucide-react';
+import { useAuth } from '../../app/AuthContext';
 import {
   type DashboardPhraseItem,
   type FeatureHighlightItem,
@@ -91,13 +93,15 @@ export function ModernHeroAndHub({
   onQuickTxSaved: (msg: string) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const { settings } = useSiteConfig();
   const qc = useQueryClient();
+  const financeEnabled = user?.entitlements?.features?.finance !== false;
 
   const langSuffix = i18n.language.startsWith('bn') ? 'Bn' : i18n.language.startsWith('hi') ? 'Hi' : 'En';
   const hero = settings?.heroConfig;
 
-  const eyebrow = hero?.[`eyebrow${langSuffix}`] || 'All-in-One Personal Life Companion';
+  const eyebrow = hero?.[`eyebrow${langSuffix}`] || 'Personal Daily Companion';
   const heroTitle = hero?.[`title${langSuffix}`] || 'Everything for your day, calmly in one place.';
   const heroSub =
     hero?.[`subtitle${langSuffix}`] ||
@@ -261,7 +265,7 @@ export function ModernHeroAndHub({
           <div className="space-y-3 lg:col-span-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold backdrop-blur-sm">
-                <Sparkles className="h-3.5 w-3.5" /> {eyebrow}
+                <Compass className="h-3.5 w-3.5" /> {eyebrow}
               </span>
               <span className="rounded-full bg-black/20 px-3 py-1 text-[11px] font-semibold">
                 {todayDate} • {timezone}
@@ -433,7 +437,25 @@ export function ModernHeroAndHub({
               </form>
             )}
 
-            {composerMode === 'MONEY' && (
+            {composerMode === 'MONEY' && !financeEnabled && (
+              <div className="flex flex-col items-start justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-2 font-bold">
+                  <Lock className="h-4 w-4 shrink-0" />
+                  <span>
+                    {langSuffix === 'Bn'
+                      ? 'ফিন্যান্সিয়াল ওয়ালেট ফ্রি প্ল্যানে লক করা আছে।'
+                      : langSuffix === 'Hi'
+                      ? 'फाइनेंशियल वॉलेट फ्री प्लान में लॉक है।'
+                      : 'Financial Wallet is locked on the Free plan.'}
+                  </span>
+                </div>
+                <Link to="/settings" className="ui-btn-primary h-8 shrink-0 px-3 text-[11px]">
+                  {langSuffix === 'Bn' ? 'আনলক / প্ল্যান দেখুন' : 'Unlock'}
+                </Link>
+              </div>
+            )}
+
+            {composerMode === 'MONEY' && financeEnabled && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -648,9 +670,10 @@ export function ModernHeroAndHub({
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-4">
             {highlights.map((item) => {
-              const Icon = ICON_BY_PATH[item.to] || Sparkles;
+              const Icon = ICON_BY_PATH[item.to] || Compass;
               const title = item[`title${langSuffix}`] || item.titleEn;
               const desc = item[`desc${langSuffix}`] || item.descEn;
+              const itemLocked = item.to === '/finance' && !financeEnabled;
               return (
                 <Link
                   key={item.id}
@@ -665,10 +688,16 @@ export function ModernHeroAndHub({
                           background: 'linear-gradient(135deg, var(--brand-primary, #4f46e5), var(--brand-secondary, #0d9488))',
                         }}
                       >
-                        <Icon className="h-4 w-4" />
+                        {itemLocked ? <Lock className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
                       </span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {item.badge}
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          itemLocked
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {itemLocked ? 'Locked' : item.badge}
                       </span>
                     </div>
                     <h3 className="mt-2.5 text-sm font-extrabold text-slate-900 dark:text-white">{title}</h3>

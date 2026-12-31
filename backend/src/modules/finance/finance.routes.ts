@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../config/prisma';
 import { requireAuth } from '../../middleware/auth';
+import { requireFeature } from '../../middleware/subscriptionGuard';
 import { validateRequest } from '../../middleware/validate';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { formatDecimalFixed, toDecimal, toPrismaDecimal } from '../../utils/decimal';
@@ -13,6 +14,7 @@ import * as financeService from './finance.service';
 
 const router = Router();
 router.use(requireAuth);
+router.use(requireFeature('finance', 'Financial Wallet is locked on the Free plan. Upgrade or unlock from Admin Panel.'));
 
 const categorySchema = z.object({
   name: z.string().trim().min(1).max(80),

@@ -10,6 +10,7 @@ import { toPrismaDecimal } from '../../utils/decimal';
 import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors';
 import { paramStr } from '../../utils/request';
 import { getDayWindowUtc, safeTimezone } from '../../utils/timezone';
+import { getEffectiveEntitlements } from '../admin/siteConfig.service';
 import { createDebtRecord } from '../debts/debts.service';
 import { createReminderRecord } from '../reminders/reminders.service';
 
@@ -129,6 +130,12 @@ router.post(
     }
 
     let transaction: unknown = null;
+    if (linkedFinance || linkedDebt) {
+      const ent = await getEffectiveEntitlements(req.user.id);
+      if (ent.features.finance === false) {
+        throw new ForbiddenError('Financial Wallet is locked on the Free plan. Upgrade or unlock from Admin Panel.');
+      }
+    }
     if (linkedFinance) {
       let occurredAt = new Date();
       if (noteFields.forDate) {

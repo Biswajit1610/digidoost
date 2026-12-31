@@ -6,6 +6,7 @@ import {
 } from '../../ai/totalReminderParser';
 import { toPrismaDecimal } from '../../utils/decimal';
 import { safeTimezone } from '../../utils/timezone';
+import { getEffectiveEntitlements } from '../admin/siteConfig.service';
 import { createReminderRecord } from '../reminders/reminders.service';
 
 export interface QuickParsedActionResult {
@@ -25,7 +26,11 @@ export async function parseAndExecuteQuickCommand(params: {
   userId: string;
   text: string;
 }) {
-  const pref = await prisma.userPreference.findUnique({ where: { userId: params.userId } });
+  const [pref, entitlements] = await Promise.all([
+    prisma.userPreference.findUnique({ where: { userId: params.userId } }),
+    getEffectiveEntitlements(params.userId),
+  ]);
+  const financeEnabled = entitlements.features.finance !== false;
   const tz = safeTimezone(pref?.timezone);
   const clauses = splitMultiClauseCommand(params.text);
   const actions: QuickParsedActionResult[] = [];
@@ -99,9 +104,16 @@ export async function parseAndExecuteQuickCommand(params: {
       continue;
     }
 
-    // 3. Finance Expense / Income
+    // 3. Finance Expense / Income (skip & inform when Financial Wallet is locked)
     const financeParsed = parseNaturalFinance(clause);
     if (financeParsed) {
+      if (!financeEnabled) {
+        actions.push({
+          module: 'FINANCE',
+          summary: `Financial Wallet is locked on the Free plan (${financeParsed.title}). Upgrade or unlock from Admin Panel.`,
+        });
+        continue;
+      }
       const cat = await prisma.category.findFirst({
         where: { userId: params.userId, name: { contains: financeParsed.categoryName.split(' ')[0] } },
       });

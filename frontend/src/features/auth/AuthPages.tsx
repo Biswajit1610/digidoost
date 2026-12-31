@@ -4,12 +4,11 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, Moon, Sun, User } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, Moon, ShieldCheck, Sun, User } from 'lucide-react';
 import { api, extractApiError } from '../../services/api';
 import { useAuth } from '../../app/AuthContext';
 import { useSiteConfig } from '../../app/SiteConfigContext';
 import { useTheme } from '../../app/ThemeContext';
-import { AiOrb } from '../../components/companion/AiOrb';
 import { BrandLogo } from '../../components/ui/BrandLogo';
 import { InstallAppPrompt } from '../../components/ui/InstallAppPrompt';
 import { detectBrowserTimezone } from '../../utils/format';
@@ -75,8 +74,10 @@ function AppAuthFrame({
           <div className="mb-4 flex justify-center border-b border-slate-200/80 pb-4 dark:border-slate-800">
             <BrandLogo variant="full" alt={settings?.appName || t('app.name')} className="h-32 w-auto sm:h-36" />
           </div>
-          <div className="mb-5 flex items-center gap-4">
-            <AiOrb size="sm" state="idle" />
+          <div className="mb-5 flex items-center gap-3.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-300 dark:ring-indigo-800">
+              <ShieldCheck className="h-5 w-5" />
+            </span>
             <div>
               <h1 className="text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">{title}</h1>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{subtitle}</p>

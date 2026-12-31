@@ -28,6 +28,8 @@ import {
   Circle,
   Clock,
   HandCoins,
+  HeartHandshake,
+  Lock,
   MapPin,
   Minus,
   Moon,
@@ -36,7 +38,7 @@ import {
   Plus,
   ShieldAlert,
   Smartphone,
-  Sparkles,
+  Users,
   Utensils,
   Wallet,
 } from 'lucide-react';
@@ -86,7 +88,13 @@ interface DashboardOverview {
     logs: Array<{ status: string }>;
   }>;
   todayTimeline?: DayTimelineItem[];
+  contactConnection?: {
+    totalContacts: number;
+    connectedCount: number;
+    notConnectedCount: number;
+  };
   finance: {
+    locked?: boolean;
     currency: string;
     overall: { totalBalance: string; totalIncome: string; totalExpense: string };
     currentMonth: { income: string; expense: string; net: string; savingsRatePct: number };
@@ -142,8 +150,10 @@ interface PaBriefingData {
 }
 
 export function DashboardPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith('bn') ? 'bn' : i18n.language.startsWith('hi') ? 'hi' : 'en';
   const { user } = useAuth();
+  const financeLocked = user?.entitlements?.features?.finance === false;
   const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
   const tooltipStyle = getChartTooltipStyle(resolvedTheme);
@@ -410,7 +420,49 @@ export function DashboardPage() {
           </div>
         </AppCard>
 
-        {/* Daily Expense Tracker + Monthly Limit Wallet */}
+        {/* Daily Expense Tracker + Monthly Limit Wallet (or Locked Card on Free Plan) */}
+        {financeLocked || data.finance.locked ? (
+          <AppCard className="flex flex-col justify-between border-amber-300/90 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-950/30 lg:col-span-7">
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300">
+                <Lock className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                  {t('finance.monthlyLimitTitle')}
+                </p>
+                <h3 className="mt-1 text-lg font-extrabold text-slate-900 dark:text-white">
+                  {lang === 'bn'
+                    ? 'ফিন্যান্সিয়াল ওয়ালেট ফ্রি প্ল্যানে লক করা আছে'
+                    : lang === 'hi'
+                    ? 'फाइनेंशियल वॉलेट फ्री प्लान में लॉक है'
+                    : 'Financial Wallet is Locked on Free Plan'}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {lang === 'bn'
+                    ? 'মাসিক বাজেট, আয়-খরচ খাতা ও দেনা-পাওনা ব্যবহার করতে পেইড প্ল্যান নিন বা অ্যাডমিন প্যানেল থেকে আনলক করুন।'
+                    : lang === 'hi'
+                    ? 'मासिक बजट, आय-व्यय खाता और लेन-देन के लिए प्लान अपग्रेड करें या एडमिन से अनलॉक कराएं।'
+                    : 'Monthly wallet, income/expense khata & debt ledger unlock on Paid plans (or can be unlocked anytime from Admin Panel).'}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-amber-200 pt-3 dark:border-amber-800/60">
+              {data.contactConnection && (
+                <Link to="/circle" className="inline-flex items-center gap-2 text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">
+                  <Users className="h-4 w-4" />
+                  <span>
+                    Contact → Connection: <strong>{data.contactConnection.connectedCount}</strong>/{data.contactConnection.totalContacts} Connected
+                  </span>
+                </Link>
+              )}
+              <Link to="/settings" className="ui-btn-primary h-9 px-4 text-xs">
+                <Lock className="h-3.5 w-3.5" /> {lang === 'bn' ? 'প্ল্যান ও আনলক দেখুন' : 'Unlock Wallet'}
+              </Link>
+            </div>
+          </AppCard>
+        ) : (
         <AppCard className="border-indigo-200 dark:border-indigo-800/70 lg:col-span-7">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
@@ -533,6 +585,7 @@ export function DashboardPage() {
             </button>
           </form>
         </AppCard>
+        )}
       </div>
 
       {/* SECTION 2: DAILY ROUTINES (MOVED UP!) + TODAY'S MEDICINES + FULL DAY SCHEDULE */}
@@ -734,7 +787,7 @@ export function DashboardPage() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
-                <Sparkles className="h-3.5 w-3.5" /> {t('dashboard.paBadge')} ({paBriefing.assistantName})
+                <HeartHandshake className="h-3.5 w-3.5" /> {t('dashboard.paBadge')} ({paBriefing.assistantName})
               </span>
               <h2 className="mt-1.5 text-lg font-extrabold text-slate-900 dark:text-white">
                 {paBriefing.greeting} — {paBriefing.localTimeFormatted}
@@ -1078,23 +1131,32 @@ export function DashboardPage() {
           <h3 className="mt-4 text-lg font-extrabold">{t('dashboard.dailySummaryTitle')}</h3>
           <p className="mt-2 text-xs leading-relaxed text-indigo-50">{data.dailySummary}</p>
 
-          <div className="mt-5 grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-xl bg-white/15 p-2.5">
-              <span className="text-indigo-100">{t('dashboard.receivable')}</span>
-              <p className="mt-0.5 font-bold">{formatCurrency(data.debts.totalLentOutstanding, currency)}</p>
+          {!(financeLocked || data.finance.locked) ? (
+            <div className="mt-5 grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-xl bg-white/15 p-2.5">
+                <span className="text-indigo-100">{t('dashboard.receivable')}</span>
+                <p className="mt-0.5 font-bold">{formatCurrency(data.debts.totalLentOutstanding, currency)}</p>
+              </div>
+              <div className="rounded-xl bg-white/15 p-2.5">
+                <span className="text-indigo-100">{t('dashboard.payable')}</span>
+                <p className="mt-0.5 font-bold">{formatCurrency(data.debts.totalBorrowedOutstanding, currency)}</p>
+              </div>
             </div>
-            <div className="rounded-xl bg-white/15 p-2.5">
-              <span className="text-indigo-100">{t('dashboard.payable')}</span>
-              <p className="mt-0.5 font-bold">{formatCurrency(data.debts.totalBorrowedOutstanding, currency)}</p>
+          ) : (
+            <div className="mt-5 rounded-xl bg-white/15 p-3 text-xs">
+              <span className="text-indigo-100">Contact to Connection</span>
+              <p className="mt-0.5 font-bold">
+                {data.contactConnection?.connectedCount ?? 0} Connected / {data.contactConnection?.notConnectedCount ?? 0} Need Call
+              </p>
             </div>
-          </div>
+          )}
 
           <div className="mt-5 flex items-center gap-2">
             <Link to="/notes" className="flex-1 rounded-xl bg-white px-3 py-2 text-center text-xs font-bold text-indigo-700 hover:bg-indigo-50">
               {t('nav.notes')}
             </Link>
-            <Link to="/debts" className="rounded-xl border border-white/30 bg-white/15 px-3 py-2 text-white hover:bg-white/25">
-              <HandCoins className="h-4 w-4" />
+            <Link to={financeLocked || data.finance.locked ? '/circle' : '/debts'} className="rounded-xl border border-white/30 bg-white/15 px-3 py-2 text-white hover:bg-white/25">
+              {financeLocked || data.finance.locked ? <Users className="h-4 w-4" /> : <HandCoins className="h-4 w-4" />}
             </Link>
           </div>
         </div>

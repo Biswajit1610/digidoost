@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, Check, Loader2, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Loader2, UserCheck } from 'lucide-react';
 import { api, extractApiError } from '../../services/api';
 import { useAuth } from '../../app/AuthContext';
 import { useTheme } from '../../app/ThemeContext';
@@ -72,7 +72,7 @@ export function OnboardingPage() {
           <AiOrb size="md" styleKey={avatarStyle} state="idle" />
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
-              <Sparkles className="h-3.5 w-3.5" /> {t('onboarding.badge')}
+              <UserCheck className="h-3.5 w-3.5" /> {t('onboarding.badge')}
             </div>
             <h1 className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">
               {t('onboarding.headingPrefix')} {assistantName || t('app.name')}{t('onboarding.headingSuffix')}

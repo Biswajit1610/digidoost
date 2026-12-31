@@ -384,6 +384,7 @@ model User {
   transactions            Transaction[]
   budgets                 Budget[]
   contacts                Contact[]
+  circleGroups            CircleGroup[]
   contactInteractions     ContactInteraction[]
   debts                   Debt[]
   debtPayments            DebtPayment[]
@@ -888,6 +889,24 @@ model Budget {
 // CONTACTS, DEBTS & AUDITABLE REPAYMENTS
 // ================================
 
+model CircleGroup {
+  id                   String   @id @default(uuid()) @db.VarChar(36)
+  userId               String   @map("user_id") @db.VarChar(36)
+  name                 String   @db.VarChar(64)
+  code                 String   @db.VarChar(48)
+  defaultFrequencyDays Int      @default(15) @map("default_frequency_days")
+  isDefault            Boolean  @default(false) @map("is_default")
+  sortOrder            Int      @default(0) @map("sort_order")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, code])
+  @@index([userId, sortOrder])
+  @@map("circle_groups")
+}
+
 model Contact {
   id             String   @id @default(uuid()) @db.VarChar(36)
   userId         String   @map("user_id") @db.VarChar(36)
@@ -897,10 +916,10 @@ model Contact {
   upiId          String?  @map("upi_id") @db.VarChar(120)
   email          String?  @db.VarChar(255)
   relationship         String?   @db.VarChar(64)
-  circleGroup          String    @default("FRIEND") @map("circle_group") @db.VarChar(32)
+  circleGroup          String    @default("FRIEND") @map("circle_group") @db.VarChar(64)
   birthday             String?   @db.VarChar(10)
   anniversary          String?   @db.VarChar(10)
-  contactFrequencyDays Int       @default(30) @map("contact_frequency_days")
+  contactFrequencyDays Int       @default(15) @map("contact_frequency_days")
   lastContactedAt      DateTime? @map("last_contacted_at")
   notes                String?   @db.Text
   createdAt      DateTime @default(now()) @map("created_at")

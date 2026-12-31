@@ -11,7 +11,6 @@ import {
   Mic,
   Plus,
   Send,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -277,14 +276,14 @@ export function QuickVoicePaFab() {
               <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-700">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-teal-600 text-white">
-                    {mode === 'voice' ? <Sparkles className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
+                    {mode === 'voice' ? <Mic className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
                   </div>
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-                      {mode === 'voice' ? 'Voice Assistant & Quick-Add' : t('quickNote.title')}
+                      {mode === 'voice' ? 'Smart Voice & Quick-Add' : t('quickNote.title')}
                     </h3>
                     <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
-                      {mode === 'voice' ? 'Neural Bengali, Hindi & English Voice' : t('quickNote.subtitle')}
+                      {mode === 'voice' ? 'Speak in Bengali, Hindi & English' : t('quickNote.subtitle')}
                     </p>
                   </div>
                 </div>

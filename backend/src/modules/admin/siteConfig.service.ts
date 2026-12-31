@@ -57,7 +57,7 @@ export const DEFAULT_NAV_CONFIG: NavItemConfig[] = [
   { id: 'calendar', to: '/calendar', group: 'companion', labelEn: 'Calendar', labelBn: 'ক্যালেন্ডার', labelHi: 'कैलेंडर', visible: true, pinMobile: false, requiredFeature: null, sortOrder: 4 },
   { id: 'tasks', to: '/tasks', group: 'companion', labelEn: 'Tasks', labelBn: 'কাজের তালিকা', labelHi: 'कार्य सूची', visible: true, pinMobile: false, requiredFeature: null, sortOrder: 5 },
   { id: 'family-care', to: '/family-care', group: 'family', labelEn: 'Family, Elder & Child Care', labelBn: 'ফ্যামিলি, মা-বাবা ও শিশু', labelHi: 'परिवार, बुजुर्ग व बच्चे', visible: true, pinMobile: true, requiredFeature: 'familyCare', sortOrder: 6 },
-  { id: 'circle', to: '/circle', group: 'circle', labelEn: 'Circle (Personal CRM)', labelBn: 'সার্কেল ও সম্পর্ক CRM', labelHi: 'सर्कल व रिश्ते CRM', visible: true, pinMobile: true, requiredFeature: 'circleCrm', sortOrder: 7 },
+  { id: 'circle', to: '/circle', group: 'circle', labelEn: 'Friend & Family Relationship', labelBn: 'ফ্রেন্ড ও ফ্যামিলি রিলেশনশিপ', labelHi: 'फ्रेंड एंड फैमिली रिलेशनशिप', visible: true, pinMobile: true, requiredFeature: 'circleCrm', sortOrder: 7 },
   { id: 'mobile-hub', to: '/mobile-hub', group: 'circle', labelEn: 'Mobile & Phonebook', labelBn: 'মোবাইল ও ফোনবুক', labelHi: 'मोबाइल और फोनबुक', visible: true, pinMobile: false, requiredFeature: null, sortOrder: 8 },
   { id: 'wellness', to: '/wellness', group: 'wellness', labelEn: 'Wellness & Stress Balance', labelBn: 'সুস্থতা, ঘুম ও স্ট্রেস', labelHi: 'स्वास्थ्य, नींद व तनाव', visible: true, pinMobile: true, requiredFeature: 'wellness', sortOrder: 9 },
   { id: 'medicines', to: '/medicines', group: 'wellness', labelEn: 'Medicines & Dose Alarms', labelBn: 'ওষুধের খাতা ও অ্যালার্ম', labelHi: 'दवाई और अलार्म खाता', visible: true, pinMobile: false, requiredFeature: null, sortOrder: 10 },
@@ -257,15 +257,15 @@ export const DEFAULT_FEATURE_HIGHLIGHTS: FeatureHighlightItem[] = [
 ];
 
 export const DEFAULT_HERO_CONFIG: HeroConfig = {
-  eyebrowEn: 'All-in-One Personal Life Companion',
-  eyebrowBn: 'আপনার প্রতিদিনের স্মার্ট জীবনসঙ্গী',
-  eyebrowHi: 'आपका ऑल-इन-वन स्मार्ट लाइफ साथी',
+  eyebrowEn: 'Personal Daily Companion',
+  eyebrowBn: 'আপনার প্রতিদিনের ব্যক্তিগত সঙ্গী',
+  eyebrowHi: 'आपका दैनिक व्यक्तिगत साथी',
   titleEn: 'Everything for your day, calmly in one place.',
   titleBn: 'সারাদিনের সব হিসাব, অ্যালার্ম ও যত্ন — এখন এক জায়গায়।',
   titleHi: 'पूरे दिन का हिसाब, अलार्म और देखभाल — एक ही जगह।',
-  subtitleEn: 'Write notes, track every rupee, remember medicines, care for family, and stay balanced — all within one tap.',
-  subtitleBn: 'নোটস, টাকার খাতা, ওষুধ, পরিবারের যত্ন ও ক্যালেন্ডার — সবকিছু এখন হাতের নাগালে।',
-  subtitleHi: 'नोट्स, पैसों का हिसाब, दवाई, परिवार और कैलेंडर — सब कुछ बस एक टैप में।',
+  subtitleEn: 'Write notes, track medicines, stay connected with loved ones, and manage alarms — all within one tap.',
+  subtitleBn: 'নোটস, ওষুধ, প্রিয়জনদের খোঁজখবর ও অ্যালার্ম — সবকিছু এখন হাতের নাগালে।',
+  subtitleHi: 'नोट्स, दवाई, अपनों से संपर्क और अलार्म — सब कुछ बस एक टैप में।',
   phrasesTitleEn: 'Daily Words & Practical Reminders',
   phrasesTitleBn: 'আজকের ভাবনা ও দরকারি কথা',
   phrasesTitleHi: 'आज के विचार और काम की बातें',
@@ -305,6 +305,7 @@ export const DEFAULT_PLANS_SEED = [
     commissionRatePct: 0,
     features: {
       ...ALL_TRUE_FEATURES,
+      finance: false,
       healthVault: false,
       referralEligible: false,
     },

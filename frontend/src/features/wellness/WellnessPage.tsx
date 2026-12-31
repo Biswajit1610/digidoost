@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Activity, Droplets, Footprints, Moon, Pause, Pill, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { Activity, Droplets, Footprints, Moon, Pause, Pill, Play, RotateCcw, TrendingUp } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../../services/api';
 import { useTheme } from '../../app/ThemeContext';
@@ -24,8 +24,11 @@ interface DeviceMotionEventWithPermission extends DeviceMotionEvent {
   requestPermission?: () => Promise<'granted' | 'denied'>;
 }
 
+const AUTO_STEP_STORAGE_KEY = 'dd_steps_autostart';
+
 export function WellnessPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith('bn') ? 'bn' : i18n.language.startsWith('hi') ? 'hi' : 'en';
   const { resolvedTheme } = useTheme();
   const tooltipStyle = getChartTooltipStyle(resolvedTheme);
   const qc = useQueryClient();
@@ -41,7 +44,17 @@ export function WellnessPage() {
     stressLevel: 1,
   });
 
-  // Real phone accelerometer step counter state
+  // Real phone accelerometer step counter state (auto-starts cleanly on Android APK / mobile when supported)
+  const [autoStart, setAutoStart] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(AUTO_STEP_STORAGE_KEY);
+      if (saved === '0') return false;
+      if (saved === '1') return true;
+    } catch {
+      // ignore
+    }
+    return true;
+  });
   const [sensorActive, setSensorActive] = useState(false);
   const [sessionSteps, setSessionSteps] = useState(0);
   const [sensorStatus, setSensorStatus] = useState<string>(
@@ -51,6 +64,9 @@ export function WellnessPage() {
   const smoothedMagRef = useRef(9.81);
   const wasAboveRef = useRef(false);
   const sensorSamplesRef = useRef(0);
+  const autoStartedOnceRef = useRef(false);
+  const formRef = useRef(form);
+  formRef.current = form;
 
   const { data } = useQuery({
     queryKey: ['wellness-daily'],
@@ -123,13 +139,17 @@ export function WellnessPage() {
     };
   }, [sensorActive, handleMotion]);
 
-  const startStepCounter = async () => {
+  const startStepCounter = useCallback(async (silentAuto = false) => {
     if (typeof window === 'undefined' || !('DeviceMotionEvent' in window)) {
       setSensorStatus('Motion sensor is unavailable in this browser. Open on a mobile phone over HTTPS or log steps manually.');
       return;
     }
     const dme = DeviceMotionEvent as unknown as DeviceMotionEventWithPermission;
     if (typeof dme.requestPermission === 'function') {
+      if (silentAuto) {
+        setSensorStatus('Tap Start once on iPhone/Safari to allow Motion & Fitness tracking.');
+        return;
+      }
       try {
         const perm = await dme.requestPermission();
         if (perm !== 'granted') {
@@ -141,9 +161,33 @@ export function WellnessPage() {
         return;
       }
     }
-    setSensorStatus('Starting live motion sensor...');
+    setSensorStatus(silentAuto ? 'Auto-started motion sensor — counts automatically while walking.' : 'Starting live motion sensor...');
     setSensorActive(true);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!autoStart || autoStartedOnceRef.current) return;
+    autoStartedOnceRef.current = true;
+    void startStepCounter(true);
+  }, [autoStart, startStepCounter]);
+
+  const saveMutation = useMutation({
+    mutationFn: async () => api.put('/wellness/daily', { ...formRef.current, logDate: data?.todayDate }),
+    onSuccess: () => {
+      setNotice(t('wellness.savedSuccess'));
+      setTimeout(() => setNotice(null), 3000);
+      qc.invalidateQueries({ queryKey: ['wellness-daily'] });
+    },
+  });
+
+  // Periodic background auto-save every 30s while sensor is actively counting steps
+  useEffect(() => {
+    if (!sensorActive || !data?.todayDate || sessionSteps === 0) return;
+    const tmr = window.setInterval(() => {
+      void api.put('/wellness/daily', { ...formRef.current, logDate: data.todayDate }).catch(() => undefined);
+    }, 30_000);
+    return () => window.clearInterval(tmr);
+  }, [sensorActive, data?.todayDate, sessionSteps]);
 
   const stopAndSaveSteps = () => {
     setSensorActive(false);
@@ -151,14 +195,18 @@ export function WellnessPage() {
     saveMutation.mutate();
   };
 
-  const saveMutation = useMutation({
-    mutationFn: async () => api.put('/wellness/daily', { ...form, logDate: data?.todayDate }),
-    onSuccess: () => {
-      setNotice(t('wellness.savedSuccess'));
-      setTimeout(() => setNotice(null), 3000);
-      qc.invalidateQueries({ queryKey: ['wellness-daily'] });
-    },
-  });
+  const toggleAutoStart = () => {
+    const next = !autoStart;
+    setAutoStart(next);
+    try {
+      localStorage.setItem(AUTO_STEP_STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // ignore
+    }
+    if (next && !sensorActive) {
+      void startStepCounter(false);
+    }
+  };
 
   const estDistanceKm = (form.stepsCount * 0.00076).toFixed(2);
   const estCalories = Math.round(form.stepsCount * 0.04);
@@ -194,6 +242,17 @@ export function WellnessPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleAutoStart}
+              className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                autoStart
+                  ? 'border-emerald-400 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200'
+                  : 'ui-btn-secondary'
+              }`}
+            >
+              {lang === 'bn' ? (autoStart ? 'অটো-স্টার্ট: চালু' : 'অটো-স্টার্ট: বন্ধ') : autoStart ? 'Auto-Start: ON' : 'Auto-Start: OFF'}
+            </button>
             {sensorActive ? (
               <button type="button" onClick={stopAndSaveSteps} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-700">
                 <Pause className="h-4 w-4" /> Stop &amp; Save
@@ -298,7 +357,7 @@ export function WellnessPage() {
         <AppCard className="lg:col-span-7" title={t('wellness.correlationTitle')}>
           {data?.summary.correlationInsight && (
             <div className="mb-4 flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs font-bold text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
+              <TrendingUp className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{data.summary.correlationInsight}</span>
             </div>
           )}

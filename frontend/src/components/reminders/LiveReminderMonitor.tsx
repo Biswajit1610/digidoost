@@ -15,6 +15,17 @@ import { ReminderItem } from '../../types';
 import { formatDateTime } from '../../utils/format';
 import { isNativeApp, syncNativeAlarms } from '../../utils/nativeBridge';
 
+const CACHED_REMINDERS_KEY = 'dd_cached_reminders_v1';
+
+function readCachedReminders(): ReminderItem[] {
+  try {
+    const raw = localStorage.getItem(CACHED_REMINDERS_KEY);
+    return raw ? (JSON.parse(raw) as ReminderItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function LiveReminderMonitor() {
   const { t, i18n } = useTranslation();
   const { user, isAuthenticated } = useAuth();
@@ -26,12 +37,22 @@ export function LiveReminderMonitor() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const announcedIdsRef = useRef<Set<string>>(new Set());
 
-  const { data: reminders = [] } = useQuery({
+  const { data: reminders = readCachedReminders() } = useQuery({
     queryKey: ['live-alarm-watch'],
     enabled: isAuthenticated,
+    initialData: () => {
+      const cached = readCachedReminders();
+      return cached.length > 0 ? cached : undefined;
+    },
     queryFn: async () => {
       const res = await api.get('/reminders');
-      return (res.data.data.items || []) as ReminderItem[];
+      const items = (res.data.data.items || []) as ReminderItem[];
+      try {
+        localStorage.setItem(CACHED_REMINDERS_KEY, JSON.stringify(items.slice(0, 100)));
+      } catch {
+        // ignore storage quota errors
+      }
+      return items;
     },
     refetchInterval: 3000,
   });

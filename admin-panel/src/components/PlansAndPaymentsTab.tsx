@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CheckCircle2, Download, Edit3, Eye, FileSpreadsheet, FileText, Plus, Search, Tag, Trash2, X } from 'lucide-react';
+import { Check, CheckCircle2, Download, Edit3, Eye, FileSpreadsheet, FileText, Lock, Plus, Search, Tag, Trash2, Unlock, X } from 'lucide-react';
 import { adminApi, extractAdminError, getAdminToken } from '../services/adminApi';
 import { exportToCsv, exportToExcel, exportToPdfReport, formatInr, formatShortDate } from '../utils/exportReports';
 
@@ -89,6 +89,21 @@ export function PlansTab({ onNotice }: { onNotice: (msg: string, isErr?: boolean
     onError: (err) => onNotice(extractAdminError(err), true),
   });
 
+  const toggleFinanceMutation = useMutation({
+    mutationFn: async (plan: DynamicPlan) => {
+      const nextFinance = !Boolean(plan.features?.finance);
+      await adminApi.patch(`/plans/${plan.id}`, {
+        features: { ...plan.features, finance: nextFinance },
+      });
+      return { name: plan.name, nextFinance };
+    },
+    onSuccess: ({ name, nextFinance }) => {
+      qc.invalidateQueries({ queryKey: ['adm-plans'] });
+      onNotice(`Financial Wallet is now ${nextFinance ? 'UNLOCKED' : 'LOCKED'} for ${name}.`);
+    },
+    onError: (err) => onNotice(extractAdminError(err), true),
+  });
+
   const openNew = () => {
     const allTrue: Record<string, boolean> = {};
     FEATURE_LABELS.forEach((f) => (allTrue[f.key] = true));
@@ -154,6 +169,22 @@ export function PlansTab({ onNotice }: { onNotice: (msg: string, isErr?: boolean
                   {FEATURE_LABELS.filter((f) => p.features?.[f.key]).length}/14 on
                 </span>
               </div>
+              <button
+                type="button"
+                disabled={toggleFinanceMutation.isPending}
+                onClick={() => toggleFinanceMutation.mutate(p)}
+                className={`mt-3 flex w-full items-center justify-between rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                  p.features?.finance
+                    ? 'border-emerald-700/70 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
+                    : 'border-amber-700/70 bg-amber-950/60 text-amber-300 hover:bg-amber-900/60'
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  {p.features?.finance ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                  Financial Wallet
+                </span>
+                <span>{p.features?.finance ? 'Unlocked' : 'Locked'}</span>
+              </button>
             </div>
             <div className="mt-4 flex gap-2">
               <button

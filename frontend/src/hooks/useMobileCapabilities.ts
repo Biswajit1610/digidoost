@@ -87,6 +87,10 @@ export function buildSmsUrl(phone: string, body?: string): string {
 
 export function buildWhatsAppUrl(phone: string, message?: string): string {
   const num = normalizeIndianPhone(phone);
+  const query = message ? `phone=${num}&text=${encodeURIComponent(message)}` : `phone=${num}`;
+  if (isNativeApp()) {
+    return `whatsapp://send?${query}`;
+  }
   return message ? `https://wa.me/${num}?text=${encodeURIComponent(message)}` : `https://wa.me/${num}`;
 }
 

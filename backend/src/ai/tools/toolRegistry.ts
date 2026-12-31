@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
 import { prisma } from '../../config/prisma';
 import { createDebtRecord, recordDebtPayment } from '../../modules/debts/debts.service';
+import { getEffectiveEntitlements } from '../../modules/admin/siteConfig.service';
 import { getFinanceReport } from '../../modules/finance/finance.service';
 import { createReminderRecord } from '../../modules/reminders/reminders.service';
 import { isWhatsAppConfigured, sendWhatsAppMessage } from '../../notifications/adapters/whatsapp.adapter';
@@ -240,8 +241,15 @@ export async function executeControlledTool(params: {
 
   try {
     let result: unknown;
-    const pref = await prisma.userPreference.findUnique({ where: { userId } });
+    const [pref, entitlements] = await Promise.all([
+      prisma.userPreference.findUnique({ where: { userId } }),
+      getEffectiveEntitlements(userId),
+    ]);
     const tz = safeTimezone(pref?.timezone);
+    const financeAllowed = entitlements.features.finance !== false;
+    if (['create_transaction', 'create_debt', 'record_debt_payment'].includes(toolName) && !financeAllowed) {
+      throw new Error('Financial Wallet is locked on the Free plan. Upgrade or unlock from Admin Panel.');
+    }
 
     switch (toolName) {
       case 'create_reminder': {

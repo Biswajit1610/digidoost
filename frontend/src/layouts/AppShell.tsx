@@ -12,6 +12,7 @@ import {
   CheckSquare,
   ChevronDown,
   Clock,
+  Compass,
   CreditCard,
   Download,
   Footprints,
@@ -28,7 +29,6 @@ import {
   Search,
   Settings,
   Smartphone,
-  Sparkles,
   Sun,
   Trash2,
   Users,
@@ -215,12 +215,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if ((item.to === '/finance' || item.to === '/debts') && !modules.finance) return false;
       return true;
     })
-    .map((item) => ({
-      ...item,
-      label: lang === 'bn' ? item.labelBn || item.labelEn : lang === 'hi' ? item.labelHi || item.labelEn : item.labelEn,
-      icon: iconByRoute[item.to] || LayoutDashboard,
-      isLocked: Boolean(item.requiredFeature && ent?.features && ent.features[item.requiredFeature] === false),
-    }));
+    .map((item) => {
+      const fallbackCircle =
+        item.to === '/circle' && (!item.labelEn || /circle/i.test(item.labelEn))
+          ? t('navGroups.circle')
+          : null;
+      return {
+        ...item,
+        label:
+          fallbackCircle ||
+          (lang === 'bn' ? item.labelBn || item.labelEn : lang === 'hi' ? item.labelHi || item.labelEn : item.labelEn),
+        icon: iconByRoute[item.to] || LayoutDashboard,
+        isLocked: Boolean(item.requiredFeature && ent?.features && ent.features[item.requiredFeature] === false),
+      };
+    });
 
   const groupOrder: Array<{
     id: string;
@@ -228,7 +236,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     icon: React.ComponentType<{ className?: string }>;
     tone: string;
   }> = [
-    { id: 'companion', label: t('navGroups.companion'), icon: Sparkles, tone: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
+    { id: 'companion', label: t('navGroups.companion'), icon: Compass, tone: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
     { id: 'family', label: t('navGroups.family'), icon: HeartHandshake, tone: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' },
     { id: 'circle', label: t('navGroups.circle'), icon: Users, tone: 'bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300' },
     { id: 'wellness', label: t('navGroups.wellness'), icon: Activity, tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },

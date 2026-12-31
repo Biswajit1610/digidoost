@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, Compass, Plus, Quote, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Compass, LayoutTemplate, Plus, Quote, Trash2 } from 'lucide-react';
 
 export interface DashboardPhraseItem {
   id: string;
@@ -117,7 +117,7 @@ export function PhrasesCmsSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-indigo-300">
-              <Sparkles className="h-4 w-4" /> Viewer Hero Banner & Section Headings
+              <LayoutTemplate className="h-4 w-4" /> Viewer Hero Banner & Section Headings
             </h3>
             <p className="text-xs text-slate-400">Customize the top modern welcome banner & headings across EN, BN, and HI.</p>
           </div>
