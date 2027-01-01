@@ -85,6 +85,10 @@ export async function getDayPlan(userId: string, dateIso?: string) {
           { forDate: null, createdAt: { gte: startUtc, lte: endUtc } },
         ],
       },
+      include: {
+        contact: { select: { id: true, name: true, phone: true, circleGroup: true } },
+        attachment: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } },
+      },
       orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }],
     }),
     prisma.transaction.findMany({
@@ -239,7 +243,7 @@ export async function getMonthOverview(userId: string, year?: number, month?: nu
           { forDate: null, createdAt: { gte: startUtc, lte: endUtc } },
         ],
       },
-      select: { forDate: true, createdAt: true },
+      select: { forDate: true, createdAt: true, category: true, contactId: true },
     }),
     prisma.transaction.findMany({
       where: { userId, status: 'COMPLETED', occurredAt: { gte: startUtc, lte: endUtc } },
@@ -255,6 +259,7 @@ export async function getMonthOverview(userId: string, year?: number, month?: nu
       tasksCount: number;
       remindersCount: number;
       notesCount: number;
+      diaryCount: number;
       transactionsCount: number;
       expenseTotal: number;
       incomeTotal: number;
@@ -269,6 +274,7 @@ export async function getMonthOverview(userId: string, year?: number, month?: nu
       tasksCount: 0,
       remindersCount: 0,
       notesCount: 0,
+      diaryCount: 0,
       transactionsCount: 0,
       expenseTotal: 0,
       incomeTotal: 0,
@@ -304,6 +310,7 @@ export async function getMonthOverview(userId: string, year?: number, month?: nu
     const k = nt.forDate || keyFor(nt.createdAt);
     if (map[k]) {
       map[k].notesCount++;
+      if (nt.contactId || nt.category === 'Diary') map[k].diaryCount++;
       map[k].totalItems++;
     }
   }

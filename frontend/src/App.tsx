@@ -175,6 +175,7 @@ export function App() {
                   <Route path="/routines" element={<ProtectedAppPage><RoutinesPage /></ProtectedAppPage>} />
                   <Route path="/medicines" element={<ProtectedAppPage><MedicinesPage /></ProtectedAppPage>} />
                   <Route path="/notes" element={<ProtectedAppPage><NotesMemoryPage /></ProtectedAppPage>} />
+                  <Route path="/diary" element={<ProtectedAppPage><NotesMemoryPage defaultTab="diary" /></ProtectedAppPage>} />
                   <Route path="/family-care" element={<ProtectedAppPage><FamilyCarePage /></ProtectedAppPage>} />
                   <Route path="/circle" element={<ProtectedAppPage><CirclePage /></ProtectedAppPage>} />
                   <Route path="/wellness" element={<ProtectedAppPage><WellnessPage /></ProtectedAppPage>} />

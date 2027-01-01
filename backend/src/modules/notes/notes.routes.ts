@@ -23,6 +23,8 @@ const createNoteSchema = z.object({
   content: z.string().min(1).max(50000),
   category: z.string().trim().max(64).default('General'),
   forDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  contactId: z.string().uuid().nullable().optional(),
+  attachmentId: z.string().uuid().nullable().optional(),
   tags: z.array(z.string().max(64)).max(15).optional(),
   isPinned: z.boolean().default(false),
   color: z.string().max(24).nullable().optional(),
@@ -63,7 +65,7 @@ router.get(
   '/notes',
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
-    const { q, category, archived = 'false', date } = req.query as Record<string, string>;
+    const { q, category, archived = 'false', date, contactId } = req.query as Record<string, string>;
     let dateFilter: Record<string, unknown> = {};
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
       const pref = await prisma.userPreference.findUnique({ where: { userId: req.user.id } });
@@ -81,12 +83,33 @@ router.get(
         userId: req.user.id,
         isArchived: archived === 'true',
         ...(category ? { category } : {}),
-        ...(q ? { OR: [{ title: { contains: q } }, { content: { contains: q } }] } : {}),
+        ...(contactId ? { contactId } : {}),
+        ...(q
+          ? {
+              OR: [
+                { title: { contains: q } },
+                { content: { contains: q } },
+                { contact: { name: { contains: q } } },
+              ],
+            }
+          : {}),
         ...dateFilter,
+      },
+      include: {
+        contact: { select: { id: true, name: true, phone: true, whatsappNumber: true, circleGroup: true } },
+        attachment: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } },
       },
       orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }],
     });
-    res.json({ success: true, data: { items } });
+    res.json({
+      success: true,
+      data: {
+        items: items.map((n) => ({
+          ...n,
+          attachment: n.attachment ? { ...n.attachment, url: `/api/v1/attachments/${n.attachment.id}/file` } : null,
+        })),
+      },
+    });
   })
 );
 
@@ -178,6 +201,19 @@ router.post(
       });
     }
 
+    let validContactId: string | null = null;
+    if (noteFields.contactId) {
+      const c = await prisma.contact.findFirst({ where: { id: noteFields.contactId, userId: req.user.id } });
+      if (!c) throw new NotFoundError('Linked contact not found');
+      validContactId = c.id;
+    }
+    let validAttachmentId: string | null = null;
+    if (noteFields.attachmentId) {
+      const att = await prisma.attachment.findFirst({ where: { id: noteFields.attachmentId, userId: req.user.id } });
+      if (!att) throw new NotFoundError('Audio attachment not found');
+      validAttachmentId = att.id;
+    }
+
     const extraTags: string[] = Array.isArray(noteFields.tags) ? [...noteFields.tags] : [];
     if (reminder) extraTags.push(`alarm:${reminder.scheduledAt.toISOString()}`);
     if (transaction) extraTags.push(`finance:${linkedFinance!.direction}`);
@@ -187,11 +223,28 @@ router.post(
       data: {
         userId: req.user.id,
         ...noteFields,
+        contactId: validContactId,
+        attachmentId: validAttachmentId,
         tags: extraTags.length > 0 ? extraTags : undefined,
+      },
+      include: {
+        contact: { select: { id: true, name: true, phone: true, whatsappNumber: true, circleGroup: true } },
+        attachment: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } },
       },
     });
 
-    res.status(201).json({ success: true, data: { note, reminder, transaction, debt } });
+    res.status(201).json({
+      success: true,
+      data: {
+        note: {
+          ...note,
+          attachment: note.attachment ? { ...note.attachment, url: `/api/v1/attachments/${note.attachment.id}/file` } : null,
+        },
+        reminder,
+        transaction,
+        debt,
+      },
+    });
   })
 );
 
@@ -199,7 +252,7 @@ router.patch(
   '/notes/:id',
   validateRequest({
     body: createNoteSchema
-      .pick({ title: true, content: true, category: true, forDate: true, isPinned: true, color: true })
+      .pick({ title: true, content: true, category: true, forDate: true, contactId: true, attachmentId: true, isPinned: true, color: true })
       .partial()
       .extend({ isArchived: z.boolean().optional() }),
   }),
@@ -209,7 +262,14 @@ router.patch(
     if (!existing) throw new NotFoundError('Note not found');
     if (existing.userId !== req.user.id) throw new ForbiddenError();
 
-    const note = await prisma.note.update({ where: { id: existing.id }, data: req.body });
+    const note = await prisma.note.update({
+      where: { id: existing.id },
+      data: req.body,
+      include: {
+        contact: { select: { id: true, name: true, phone: true, whatsappNumber: true, circleGroup: true } },
+        attachment: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } },
+      },
+    });
     res.json({ success: true, data: { note } });
   })
 );

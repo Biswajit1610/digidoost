@@ -64,7 +64,12 @@ router.get(
       }),
       getFinanceReport(userId, 6),
       getDebtSummaryAndLedger(userId),
-      prisma.note.findMany({ where: { userId, isArchived: false }, orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }], take: 6 }),
+      prisma.note.findMany({
+        where: { userId, isArchived: false },
+        include: { contact: { select: { id: true, name: true } } },
+        orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }],
+        take: 6,
+      }),
       prisma.notification.count({ where: { userId, isRead: false } }),
       prisma.aiPersona.findFirst({ where: { userId, isActive: true }, orderBy: { createdAt: 'desc' } }),
       getDayPlan(userId, todayStr),

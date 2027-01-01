@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BellRing, CheckCircle2, Clock, Volume2, VolumeX, X } from 'lucide-react';
+import { BellRing, CheckCircle2, Clock, MessageCircle, MessageSquare, Volume2, VolumeX, X } from 'lucide-react';
 import { useAuth } from '../../app/AuthContext';
+import { buildSmsUrl, buildWhatsAppUrl } from '../../hooks/useMobileCapabilities';
+import { trackContactInteraction } from '../../utils/contactTracker';
 import {
   startAlarmRingtoneLoop,
   stopAlarmRingtoneLoop,
@@ -155,7 +157,16 @@ export function LiveReminderMonitor() {
   return (
     <div className="fixed right-3 top-16 z-50 flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-3 sm:right-6">
       <AnimatePresence>
-        {ringingAlarms.slice(0, 2).map((rem) => (
+        {ringingAlarms.slice(0, 2).map((rem) => {
+          const gMeta = (rem.metadata || {}) as {
+            greetingContactId?: string;
+            greetingContactName?: string;
+            greetingPhone?: string | null;
+          };
+          const greetingPhone = gMeta.greetingPhone || null;
+          const greetingBody = rem.description || rem.title;
+
+          return (
           <motion.div
             key={rem.id}
             initial={{ opacity: 0, y: 24, scale: 0.94 }}
@@ -204,6 +215,40 @@ export function LiveReminderMonitor() {
               {t('alarm.scheduledFor')}: {formatDateTime(rem.snoozedUntil || rem.scheduledAt, user?.preferences?.timezone || 'Asia/Kolkata')}
             </p>
 
+            {greetingPhone && (
+              <div className="mt-3 space-y-1.5 rounded-xl border border-emerald-300/80 bg-emerald-50/70 p-2.5 text-xs dark:border-emerald-800 dark:bg-emerald-950/40">
+                <p className="line-clamp-2 font-medium text-slate-800 dark:text-slate-100">{greetingBody}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <a
+                    href={buildWhatsAppUrl(greetingPhone, greetingBody)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => {
+                      if (gMeta.greetingContactId) {
+                        trackContactInteraction(gMeta.greetingContactId, 'WHATSAPP', `Sent greeting to ${gMeta.greetingContactName || 'Contact'}`);
+                      }
+                      actionMutation.mutate({ id: rem.id, action: 'complete' });
+                    }}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" /> Send WhatsApp
+                  </a>
+                  <a
+                    href={buildSmsUrl(greetingPhone, greetingBody)}
+                    onClick={() => {
+                      if (gMeta.greetingContactId) {
+                        trackContactInteraction(gMeta.greetingContactId, 'SMS', `Sent greeting SMS to ${gMeta.greetingContactName || 'Contact'}`);
+                      }
+                      actionMutation.mutate({ id: rem.id, action: 'complete' });
+                    }}
+                    className="ui-btn-secondary h-8 px-2.5 text-xs"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-sky-600" /> SMS
+                  </a>
+                </div>
+              </div>
+            )}
+
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -228,7 +273,8 @@ export function LiveReminderMonitor() {
               </button>
             </div>
           </motion.div>
-        ))}
+          );
+        })}
       </AnimatePresence>
     </div>
   );

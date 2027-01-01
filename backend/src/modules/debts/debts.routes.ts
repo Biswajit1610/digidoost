@@ -26,6 +26,8 @@ const contactSchema = z.object({
 
 const importVcfSchema = z.object({
   vcfContent: z.string().min(10).max(1_000_000),
+  circleGroup: z.string().trim().min(1).max(64).optional(),
+  contactFrequencyDays: z.number().int().min(1).max(365).optional(),
 });
 
 const createDebtSchema = z.object({
@@ -98,6 +100,8 @@ router.post(
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
     const parsed = debtsService.parseVCardContacts(req.body.vcfContent);
+    const targetGroup = req.body.circleGroup?.trim().toUpperCase() || 'FRIEND';
+    const targetFreq = req.body.contactFrequencyDays || 15;
     let importedCount = 0;
 
     for (const c of parsed) {
@@ -113,6 +117,9 @@ router.post(
           phone: c.phone ?? null,
           whatsappNumber: c.phone ?? null,
           email: c.email ?? null,
+          circleGroup: targetGroup,
+          contactFrequencyDays: targetFreq,
+          lastContactedAt: null,
         },
       });
       importedCount++;

@@ -121,6 +121,7 @@ export interface ReminderItem {
   completedAt?: string | null;
   status: 'PENDING' | 'SNOOZED' | 'TRIGGERED' | 'COMPLETED' | 'CANCELLED';
   notifyChannels: string[];
+  metadata?: Record<string, unknown> | null;
   recurringSchedule?: { frequency: string; intervalValue: number } | null;
 }
 
@@ -241,12 +242,16 @@ export interface DayTimelineItem {
 
 export interface NoteItem {
   id: string;
+  contactId?: string | null;
+  attachmentId?: string | null;
   title: string;
   content: string;
   category: string;
   forDate?: string | null;
   tags?: string[] | null;
   isPinned: boolean;
+  contact?: { id: string; name: string; phone?: string | null; whatsappNumber?: string | null; circleGroup?: string } | null;
+  attachment?: { id: string; originalName: string; mimeType: string; sizeBytes: number; url?: string } | null;
   createdAt: string;
   updatedAt: string;
 }

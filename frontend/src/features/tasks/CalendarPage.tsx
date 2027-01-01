@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,17 +10,21 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
+  Lock,
   MapPin,
   Minus,
   Pill,
   Plus,
   Trash2,
+  User,
   Wallet,
 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, extractApiError } from '../../services/api';
 import { useAuth } from '../../app/AuthContext';
 import { unlockAlarmAudio } from '../../hooks/useVoice';
 import { AppCard, Badge, Modal } from '../../components/ui/Primitives';
+import { AudioMemoCapture, AuthAudioPlayer } from '../../components/diary/AudioMemoRecorder';
 import { buildGoogleMapsUrl } from '../../hooks/useMobileCapabilities';
 import { formatCurrency, formatDateTime, toLocalDateTimeInputValue } from '../../utils/format';
 import { CalendarEventItem, DayTimelineItem, NoteItem, TransactionItem } from '../../types';
@@ -32,6 +35,7 @@ interface MonthDaySummary {
   tasksCount: number;
   remindersCount: number;
   notesCount: number;
+  diaryCount?: number;
   transactionsCount: number;
   expenseTotal: number;
   incomeTotal: number;
@@ -54,8 +58,10 @@ interface DayPlanResponse {
 }
 
 export function CalendarPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const financeLocked = user?.entitlements?.features?.finance === false;
+  const lang = i18n.language.startsWith('bn') ? 'bn' : i18n.language.startsWith('hi') ? 'hi' : 'en';
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const tz = user?.preferences?.timezone || 'Asia/Kolkata';
@@ -126,7 +132,14 @@ export function CalendarPage() {
     title: '',
     content: '',
     time: '10:00',
+    contactId: '',
+    attachmentId: null as string | null,
     withAlarm: true,
+  });
+
+  const { data: contacts = [] } = useQuery({
+    queryKey: ['mobile-contacts'],
+    queryFn: async () => (await api.get('/debts/contacts')).data.data.items as Array<{ id: string; name: string; phone?: string | null }>,
   });
 
   const { data: monthData } = useQuery({
@@ -238,17 +251,22 @@ export function CalendarPage() {
     mutationFn: async () => {
       unlockAlarmAudio();
       const remIso = quickNote.withAlarm ? new Date(`${selectedDateStr}T${quickNote.time || '10:00'}`).toISOString() : null;
+      const linkedPerson = quickNote.contactId ? contacts.find((c) => c.id === quickNote.contactId) : null;
+      const resolvedTitle =
+        quickNote.title.trim() || (linkedPerson ? `To: ${linkedPerson.name}` : 'Calendar Note');
       await api.post('/notes', {
-        title: quickNote.title.trim(),
-        content: quickNote.content.trim() || quickNote.title.trim(),
-        category: 'Calendar',
+        title: linkedPerson && !resolvedTitle.startsWith('To:') ? `To: ${linkedPerson.name} — ${resolvedTitle}` : resolvedTitle,
+        content: quickNote.content.trim() || resolvedTitle,
+        category: quickNote.contactId ? 'Diary' : 'Calendar',
+        contactId: quickNote.contactId || null,
+        attachmentId: quickNote.attachmentId || null,
         forDate: selectedDateStr,
         reminderAt: remIso,
         reminderPriority: 'HIGH',
       });
     },
     onSuccess: () => {
-      setQuickNote((p) => ({ ...p, title: '', content: '' }));
+      setQuickNote((p) => ({ ...p, title: '', content: '', contactId: '', attachmentId: null }));
       setNotice(t('quickNote.savedSuccess'));
       setTimeout(() => setNotice(null), 3000);
       invalidateAll();
@@ -388,6 +406,11 @@ export function CalendarPage() {
                   {summary && summary.totalItems > 0 && (
                     <div className={`truncate rounded px-1 py-0.5 ${isSelected ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200'}`}>
                       {summary.totalItems} {t('calendar.itemsBadge')}
+                    </div>
+                  )}
+                  {summary && (summary.diaryCount ?? 0) > 0 && (
+                    <div className={`hidden truncate rounded px-1 sm:block ${isSelected ? 'bg-amber-300/25 text-amber-100' : 'bg-teal-100 text-teal-800 dark:bg-teal-900/70 dark:text-teal-200'}`}>
+                      📔 {summary.diaryCount} Diary
                     </div>
                   )}
                   {expAmt > 0 && (
@@ -565,7 +588,19 @@ export function CalendarPage() {
               </div>
             )}
 
-            {writeTab === 'finance' && (
+            {writeTab === 'finance' && financeLocked && (
+              <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                <div className="flex items-center gap-2 font-bold">
+                  <Lock className="h-4 w-4 shrink-0" />
+                  <span>Financial Wallet is locked on the Free Plan.</span>
+                </div>
+                <Link to="/settings" className="ui-btn-primary h-8 w-fit px-3 text-[11px]">
+                  Unlock Wallet
+                </Link>
+              </div>
+            )}
+
+            {writeTab === 'finance' && !financeLocked && (
               <div className="space-y-2.5">
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -617,12 +652,37 @@ export function CalendarPage() {
 
             {writeTab === 'note' && (
               <div className="space-y-2.5">
+                <select
+                  value={quickNote.contactId}
+                  onChange={(e) => setQuickNote({ ...quickNote, contactId: e.target.value })}
+                  className="ui-select h-9 text-xs"
+                >
+                  <option value="">{lang === 'bn' ? 'ব্যক্তি যুক্ত করুন (ঐচ্ছিক - ডায়েরি)' : 'Tag Person / Contact (Optional Diary)'}</option>
+                  {contacts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      To: {c.name}
+                    </option>
+                  ))}
+                </select>
                 <input
                   type="text"
                   value={quickNote.title}
                   onChange={(e) => setQuickNote({ ...quickNote, title: e.target.value })}
                   placeholder={t('calendar.quickNoteForDayPlaceholder')}
                   className="ui-input h-9 text-xs"
+                />
+                <textarea
+                  rows={2}
+                  value={quickNote.content}
+                  onChange={(e) => setQuickNote({ ...quickNote, content: e.target.value })}
+                  placeholder={lang === 'bn' ? 'বিস্তারিত মন্তব্য / ডায়েরি নোট...' : 'Details / Excel-style day comment...'}
+                  className="ui-textarea text-xs"
+                />
+                <AudioMemoCapture
+                  attachmentId={quickNote.attachmentId}
+                  onUploaded={(id) => setQuickNote((p) => ({ ...p, attachmentId: id }))}
+                  onClear={() => setQuickNote((p) => ({ ...p, attachmentId: null }))}
+                  lang={lang}
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -642,7 +702,7 @@ export function CalendarPage() {
                 </div>
                 <button
                   type="button"
-                  disabled={!quickNote.title.trim() || quickAddNoteMutation.isPending}
+                  disabled={(!quickNote.title.trim() && !quickNote.contactId && !quickNote.attachmentId) || quickAddNoteMutation.isPending}
                   onClick={() => quickAddNoteMutation.mutate()}
                   className="ui-btn-primary h-9 w-full text-xs"
                 >
@@ -652,7 +712,7 @@ export function CalendarPage() {
             )}
           </AppCard>
 
-          {/* Day's Finance Summary & Notes */}
+          {/* Day's Finance Summary & Notes / Digital Diary */}
           <AppCard title={`${t('calendar.dayFinanceTitle')} (${selectedDateStr})`}>
             <div className="mb-3 grid grid-cols-2 gap-2 text-xs">
               <div className="app-subcard p-2.5">
@@ -682,15 +742,33 @@ export function CalendarPage() {
             )}
 
             <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-700">
-              <p className="mb-2 text-xs font-extrabold uppercase text-slate-600 dark:text-slate-300">
-                {t('calendar.dayNotesTitle')} ({dayPlan?.notes.length ?? 0})
-              </p>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-extrabold uppercase text-slate-600 dark:text-slate-300">
+                  📔 {t('calendar.dayNotesTitle')} &amp; Diary ({dayPlan?.notes.length ?? 0})
+                </p>
+                <Link to="/diary" className="text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-400">
+                  All Diary →
+                </Link>
+              </div>
               {(dayPlan?.notes ?? []).length > 0 ? (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {dayPlan!.notes.map((nt) => (
                     <div key={nt.id} className="app-subcard p-2.5 text-xs">
-                      <p className="font-bold text-slate-900 dark:text-white">{nt.title}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <p className="font-bold text-slate-900 dark:text-white">{nt.title}</p>
+                        {nt.contact && (
+                          <Badge variant="indigo">
+                            <User className="h-3 w-3" /> To: {nt.contact.name}
+                          </Badge>
+                        )}
+                      </div>
+                      {nt.content && nt.content !== nt.title && (
+                        <p className="mt-1 whitespace-pre-wrap text-[11px] text-slate-700 dark:text-slate-200">{nt.content}</p>
+                      )}
+                      {nt.attachment?.id && (
+                        <AuthAudioPlayer attachmentId={nt.attachment.id} label="Play Voice Memo" />
+                      )}
+                      <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
                         {formatDateTime(nt.updatedAt, tz)}
                       </p>
                     </div>

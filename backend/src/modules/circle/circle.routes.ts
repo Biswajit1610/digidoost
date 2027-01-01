@@ -93,6 +93,25 @@ const logInteractionSchema = z.object({
   note: z.string().trim().max(255).nullable().optional(),
 });
 
+const bulkContactsSchema = z.object({
+  circleGroup: z.string().trim().min(1).max(64).default('FRIEND'),
+  items: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(120),
+        phone: z.string().max(32).nullable().optional(),
+        email: z.string().max(255).nullable().optional(),
+      })
+    )
+    .min(1)
+    .max(500),
+});
+
+const assignGroupMembersSchema = z.object({
+  contactIds: z.array(z.string().uuid()).max(1000),
+  applyGroupFrequency: z.boolean().default(true),
+});
+
 function daysUntilNextMonthDay(mmddOrIso: string | null | undefined, tz: string): number | null {
   if (!mmddOrIso) return null;
   const parts = mmddOrIso.split('-').map((n) => parseInt(n, 10));
@@ -192,7 +211,7 @@ router.get(
     const tz = safeTimezone(pref?.timezone);
     const now = Date.now();
 
-    const [groups, contacts, interactions] = await Promise.all([
+    const [groups, contacts, interactions, greetingReminders, diaryNotes] = await Promise.all([
       ensureUserCircleGroups(req.user.id),
       prisma.contact.findMany({
         where: { userId: req.user.id },
@@ -204,6 +223,39 @@ router.get(
         take: 400,
         include: { contact: { select: { name: true, phone: true, circleGroup: true } } },
       }),
+      prisma.reminder.findMany({
+        where: {
+          userId: req.user.id,
+          status: { in: ['PENDING', 'SNOOZED', 'TRIGGERED'] },
+          category: 'EVENT',
+          title: { contains: 'Greeting:' },
+        },
+        orderBy: { scheduledAt: 'asc' },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          scheduledAt: true,
+          advanceLabel: true,
+          metadata: true,
+          recurringScheduleId: true,
+        },
+      }),
+      prisma.note.findMany({
+        where: { userId: req.user.id, isArchived: false, contactId: { not: null } },
+        orderBy: [{ forDate: 'desc' }, { updatedAt: 'desc' }],
+        take: 400,
+        select: {
+          id: true,
+          contactId: true,
+          title: true,
+          content: true,
+          forDate: true,
+          category: true,
+          updatedAt: true,
+          attachment: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } },
+        },
+      }),
     ]);
 
     const groupByCode = new Map(groups.map((g) => [g.code, g]));
@@ -211,6 +263,63 @@ router.get(
       string,
       { callCount: number; whatsappCount: number; smsCount: number; manualCount: number; totalInteractions: number; lastChannel: string | null; lastInteractionAt: string | null }
     >();
+
+    const greetingsByContactId = new Map<
+      string,
+      Array<{ id: string; occasion: string; scheduledAt: string; messageText: string; repeatYearly: boolean }>
+    >();
+    const contactIdByNameLower = new Map(contacts.map((c) => [c.name.trim().toLowerCase(), c.id]));
+
+    for (const gr of greetingReminders) {
+      const meta = (gr.metadata || {}) as { greetingContactId?: string; occasion?: string };
+      let targetCid = meta.greetingContactId || null;
+      if (!targetCid) {
+        const afterColon = gr.title.split('Greeting:')[1]?.trim().toLowerCase();
+        if (afterColon) targetCid = contactIdByNameLower.get(afterColon) || null;
+      }
+      if (!targetCid) continue;
+      const list = greetingsByContactId.get(targetCid) || [];
+      list.push({
+        id: gr.id,
+        occasion: meta.occasion || gr.advanceLabel || 'GREETING',
+        scheduledAt: gr.scheduledAt.toISOString(),
+        messageText: gr.description || '',
+        repeatYearly: Boolean(gr.recurringScheduleId),
+      });
+      greetingsByContactId.set(targetCid, list);
+    }
+
+    const diaryByContactId = new Map<
+      string,
+      Array<{
+        id: string;
+        title: string;
+        content: string;
+        forDate: string | null;
+        updatedAt: string;
+        attachment: { id: string; originalName: string; mimeType: string; url: string } | null;
+      }>
+    >();
+    for (const dn of diaryNotes) {
+      if (!dn.contactId) continue;
+      const arr = diaryByContactId.get(dn.contactId) || [];
+      arr.push({
+        id: dn.id,
+        title: dn.title,
+        content: dn.content,
+        forDate: dn.forDate,
+        updatedAt: dn.updatedAt.toISOString(),
+        attachment: dn.attachment
+          ? {
+              id: dn.attachment.id,
+              originalName: dn.attachment.originalName,
+              mimeType: dn.attachment.mimeType,
+              url: `/api/v1/attachments/${dn.attachment.id}/file`,
+            }
+          : null,
+      });
+      diaryByContactId.set(dn.contactId, arr);
+    }
 
     let totalCalls = 0;
     let totalWhatsApp = 0;
@@ -265,6 +374,8 @@ router.get(
 
       const daysToBirthday = daysUntilNextMonthDay(c.birthday, tz);
       const daysToAnniversary = daysUntilNextMonthDay(c.anniversary, tz);
+      const scheduledGreetings = greetingsByContactId.get(c.id) || [];
+      const diaryEntries = diaryByContactId.get(c.id) || [];
 
       return {
         ...c,
@@ -278,6 +389,9 @@ router.get(
         daysRemaining,
         daysToBirthday,
         daysToAnniversary,
+        scheduledGreetings,
+        diaryCount: diaryEntries.length,
+        recentDiary: diaryEntries.slice(0, 3),
         callCount: st?.callCount ?? 0,
         whatsappCount: st?.whatsappCount ?? 0,
         smsCount: st?.smsCount ?? 0,
@@ -519,9 +633,105 @@ router.post(
       isRecurring: req.body.repeatYearly,
       frequency: req.body.repeatYearly ? 'YEARLY' : undefined,
       advanceLabel: req.body.occasion,
+      metadata: {
+        greetingContactId: contact.id,
+        greetingContactName: contact.name,
+        greetingPhone: contact.whatsappNumber || contact.phone || null,
+        occasion: req.body.occasion,
+      },
     });
 
     res.status(201).json({ success: true, data: { reminder } });
+  })
+);
+
+router.delete(
+  '/greetings/:reminderId',
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const reminderId = paramStr(req, 'reminderId');
+    const rem = await prisma.reminder.findUnique({ where: { id: reminderId } });
+    if (!rem) throw new NotFoundError('Scheduled greeting not found');
+    if (rem.userId !== req.user.id) throw new ForbiddenError();
+
+    await prisma.reminder.delete({ where: { id: rem.id } });
+    res.json({ success: true, data: { deleted: true } });
+  })
+);
+
+router.post(
+  '/contacts/bulk',
+  validateRequest({ body: bulkContactsSchema }),
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const groups = await ensureUserCircleGroups(req.user.id);
+    const code = normalizeCircleGroupCode(req.body.circleGroup);
+    const matchedGroup = groups.find((g) => g.code === code) || groups.find((g) => g.code === req.body.circleGroup);
+    const targetCode = matchedGroup?.code || code;
+    const freqDays = matchedGroup?.defaultFrequencyDays ?? 15;
+
+    const deduped = new Map<string, { name: string; phone: string | null; email: string | null }>();
+    for (const raw of req.body.items) {
+      const cleanName = raw.name.trim();
+      if (!cleanName) continue;
+      deduped.set(cleanName.toLowerCase(), {
+        name: cleanName,
+        phone: raw.phone?.trim() || null,
+        email: raw.email?.trim() || null,
+      });
+    }
+
+    let importedCount = 0;
+    const entries = Array.from(deduped.values());
+    for (const entry of entries) {
+      await prisma.contact.upsert({
+        where: { userId_name: { userId: req.user.id, name: entry.name } },
+        update: {
+          ...(entry.phone ? { phone: entry.phone, whatsappNumber: entry.phone } : {}),
+          ...(entry.email ? { email: entry.email } : {}),
+        },
+        create: {
+          userId: req.user.id,
+          name: entry.name,
+          phone: entry.phone,
+          whatsappNumber: entry.phone,
+          email: entry.email,
+          circleGroup: targetCode,
+          contactFrequencyDays: freqDays,
+          lastContactedAt: null,
+        },
+      });
+      importedCount += 1;
+    }
+
+    res.status(201).json({ success: true, data: { importedCount, circleGroup: targetCode } });
+  })
+);
+
+router.post(
+  '/groups/:code/members',
+  validateRequest({ body: assignGroupMembersSchema }),
+  asyncHandler(async (req, res) => {
+    if (!req.user) throw new UnauthorizedError();
+    const key = paramStr(req, 'code');
+    const groups = await ensureUserCircleGroups(req.user.id);
+    const group = groups.find((g) => g.code === key || g.id === key);
+    if (!group) throw new NotFoundError('Group not found');
+
+    if (req.body.contactIds.length === 0) {
+      res.json({ success: true, data: { updatedCount: 0, group } });
+      return;
+    }
+
+    const result = await prisma.contact.updateMany({
+      where: { userId: req.user.id, id: { in: req.body.contactIds } },
+      data: {
+        circleGroup: group.code,
+        ...(req.body.applyGroupFrequency ? { contactFrequencyDays: group.defaultFrequencyDays } : {}),
+      },
+    });
+
+    res.json({ success: true, data: { updatedCount: result.count, group } });
   })
 );
 

@@ -171,6 +171,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const iconByRoute: Record<string, React.ComponentType<{ className?: string }>> = {
     '/dashboard': LayoutDashboard,
     '/notes': BookOpen,
+    '/diary': BookOpen,
     '/reminders': Clock,
     '/calendar': CalendarDays,
     '/tasks': CheckSquare,
@@ -204,7 +205,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { id: 'chat', to: '/chat', group: 'system', labelEn: t('nav.chat'), labelBn: t('nav.chat'), labelHi: t('nav.chat'), visible: true, pinMobile: false, requiredFeature: 'aiChat', sortOrder: 15 },
   ];
 
-  const sourceNav = (settings?.navConfig && settings.navConfig.length > 0 ? settings.navConfig : fallbackNav)
+  const rawNavList = settings?.navConfig && settings.navConfig.length > 0 ? [...settings.navConfig] : [...fallbackNav];
+  if (!rawNavList.some((n) => n.to === '/diary')) {
+    rawNavList.push({
+      id: 'diary',
+      to: '/diary',
+      group: 'companion',
+      labelEn: 'Digital Diary',
+      labelBn: 'ডিজিটাল ডায়েরি',
+      labelHi: 'डिजिटल डायरी',
+      visible: true,
+      pinMobile: false,
+      sortOrder: 2.5,
+    });
+  }
+
+  const sourceNav = rawNavList
     .slice()
     .sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99))
     .filter((item) => {
@@ -267,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   const brandName = settings?.appName || t('app.name');
-  const brandBadge = settings?.appBadge || t('app.appBadge');
+  const brandTagline = settings?.tagline || t('app.tagline');
 
   const personaName = user?.aiPersonas?.[0]?.name || 'Digidoost';
   const displayName = user?.profile?.displayName || user?.email || 'User';
@@ -281,15 +297,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const renderSidebar = () => (
     <div className="flex h-full flex-col justify-between p-4">
       <div>
-        <Link to="/dashboard" className="mb-4 flex flex-col items-center gap-1.5 border-b border-slate-200/80 px-2 pb-4 pt-1 transition hover:opacity-95 dark:border-slate-800">
-          <BrandLogo variant="full" alt={brandName} className="h-24 w-auto max-w-[172px]" />
-          <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            <span className="truncate text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              {brandBadge} • {personaName}
+        <div className="mb-4 flex flex-col items-center gap-2 border-b border-slate-200/80 px-2 pb-4 pt-1 dark:border-slate-800">
+          <Link to="/dashboard" className="flex flex-col items-center gap-1.5 transition hover:opacity-95">
+            <BrandLogo variant="full" alt={brandName} className="h-24 w-auto max-w-[172px]" />
+            <span className="text-center text-xs font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+              {brandTagline}
             </span>
-          </div>
-        </Link>
+          </Link>
+          <Link
+            to="/settings"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 transition hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300"
+            title={lang === 'bn' ? 'সঙ্গীর নাম পরিবর্তন করুন' : 'Rename your personal companion'}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span>{personaName}</span>
+          </Link>
+        </div>
 
         <nav className="space-y-2">
           {navGroups.map((group) => {
@@ -480,7 +503,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               <Link to="/dashboard" className="flex min-w-0 items-center gap-2">
                 <BrandLogo variant="icon" alt={brandName} className="h-8 w-8 shrink-0" />
-                <span className="max-w-[115px] truncate text-sm font-extrabold text-slate-900 dark:text-white sm:max-w-[180px] sm:text-base">{brandName}</span>
+                <div className="min-w-0 leading-tight">
+                  <span className="block max-w-[130px] truncate text-sm font-extrabold text-slate-900 dark:text-white sm:max-w-[200px] sm:text-base">{brandName}</span>
+                  <span className="hidden text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 sm:block">{brandTagline}</span>
+                </div>
               </Link>
             </div>
 

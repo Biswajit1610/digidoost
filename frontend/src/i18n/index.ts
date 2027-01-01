@@ -6,7 +6,7 @@ const resources = {
     translation: {
       app: {
         name: 'দিগিদোস্ত',
-        appBadge: 'দিগিদোস্ত App',
+        appBadge: 'Contact to Connection',
         tagline: 'Contact to Connection',
         mobileFooter: 'মোবাইল ও ডেস্কটপ পার্সোনাল কম্প্যানিয়ন • নিরাপদ ও ব্যক্তিগত',
       },
@@ -609,7 +609,7 @@ const resources = {
     translation: {
       app: {
         name: 'दिगीदोस्त',
-        appBadge: 'दिगीदोस्त App',
+        appBadge: 'Contact to Connection',
         tagline: 'Contact to Connection',
         mobileFooter: 'मोबाइल और डेस्कटॉप पर्सनल साथी • सुरक्षित और निजी',
       },
@@ -1210,7 +1210,7 @@ const resources = {
     translation: {
       app: {
         name: 'Digidoost',
-        appBadge: 'Digidoost App',
+        appBadge: 'Contact to Connection',
         tagline: 'Contact to Connection',
         mobileFooter: 'Personal Companion Web App • Mobile & Desktop Ready • Private & Secure',
       },

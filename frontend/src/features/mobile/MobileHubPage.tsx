@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,6 +12,7 @@ import {
   ExternalLink,
   FileUp,
   IndianRupee,
+  Lock,
   MapPin,
   MessageCircle,
   Pencil,
@@ -26,6 +28,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { api, extractApiError } from '../../services/api';
+import { useAuth } from '../../app/AuthContext';
 import { AppCard, Badge, Modal } from '../../components/ui/Primitives';
 import { AuthAttachmentImage } from '../../components/ui/AuthAttachmentImage';
 import { playNotificationChime } from '../../hooks/useVoice';
@@ -49,6 +52,8 @@ interface ContactRow {
 
 export function MobileHubPage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const financeLocked = user?.entitlements?.features?.finance === false;
   const qc = useQueryClient();
   const caps = useMobileCapabilities();
 
@@ -116,8 +121,10 @@ export function MobileHubPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['mobile-contacts'] });
+      qc.invalidateQueries({ queryKey: ['circle-crm'] });
       qc.invalidateQueries({ queryKey: ['debts-ledger'] });
       qc.invalidateQueries({ queryKey: ['pa-briefing'] });
+      qc.invalidateQueries({ queryKey: ['dashboard-overview'] });
       setStatusMsg('Contact saved to your phonebook.');
     },
     onError: (err) => setErrorMsg(extractApiError(err)),
@@ -130,8 +137,10 @@ export function MobileHubPage() {
     },
     onSuccess: (count) => {
       qc.invalidateQueries({ queryKey: ['mobile-contacts'] });
+      qc.invalidateQueries({ queryKey: ['circle-crm'] });
       qc.invalidateQueries({ queryKey: ['debts-ledger'] });
       qc.invalidateQueries({ queryKey: ['pa-briefing'] });
+      qc.invalidateQueries({ queryKey: ['dashboard-overview'] });
       setStatusMsg(`Imported ${count} contact(s) from .vcf phonebook cleanly!`);
     },
     onError: (err) => setErrorMsg(extractApiError(err)),
@@ -215,14 +224,22 @@ export function MobileHubPage() {
     if (picked.length === 0) {
       setErrorMsg(
         caps.supportsContactsPicker
-          ? 'No contact selected.'
+          ? 'No contact selected (if blocked on Android, allow Contacts permission in Phone Settings or upload .vcf).'
           : 'Contact Picker is unavailable on desktop browsers; please use the ".vcf Phonebook Upload" button.'
       );
       return;
     }
-    for (const p of picked) {
-      await saveContactMutation.mutateAsync({ name: p.name, phone: p.phone });
-    }
+    const res = await api.post('/circle/contacts/bulk', {
+      circleGroup: 'FRIEND',
+      items: picked.map((p) => ({ name: p.name, phone: p.phone, email: p.email || null })),
+    });
+    const importedCount = res.data?.data?.importedCount ?? picked.length;
+    qc.invalidateQueries({ queryKey: ['mobile-contacts'] });
+    qc.invalidateQueries({ queryKey: ['circle-crm'] });
+    qc.invalidateQueries({ queryKey: ['debts-ledger'] });
+    qc.invalidateQueries({ queryKey: ['pa-briefing'] });
+    qc.invalidateQueries({ queryKey: ['dashboard-overview'] });
+    setStatusMsg(`Imported ${importedCount} contact(s) from your phonebook!`);
     setContactName(picked[0].name);
     setContactPhone(picked[0].phone);
   };
@@ -401,6 +418,17 @@ export function MobileHubPage() {
 
         {/* Mobile Camera Receipt */}
         <AppCard title={t('mobileHub.cameraTitle')} subtitle={t('mobileHub.cameraSubtitle')}>
+          {financeLocked ? (
+            <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+              <div className="flex items-center gap-2 font-bold">
+                <Lock className="h-4 w-4 shrink-0" />
+                <span>Receipt Expense Tracking is locked on the Free Plan.</span>
+              </div>
+              <Link to="/settings" className="ui-btn-primary inline-flex h-8 px-3 text-[11px]">
+                Unlock Financial Wallet
+              </Link>
+            </div>
+          ) : (
           <div className="space-y-3">
             <label className="app-subcard flex cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-300 px-4 py-5 text-center transition hover:border-indigo-500 dark:border-slate-600">
               <Camera className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
@@ -453,6 +481,7 @@ export function MobileHubPage() {
               )}
             </div>
           </div>
+          )}
         </AppCard>
 
         {/* Editable Ready-Made WhatsApp Templates (WhatsApp Only, No SMS) */}

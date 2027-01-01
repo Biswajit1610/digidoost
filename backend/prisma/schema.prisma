@@ -928,6 +928,7 @@ model Contact {
   user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   debts        Debt[]
   interactions ContactInteraction[]
+  diaryNotes   Note[]
 
   @@unique([userId, name])
   @@map("contacts")
@@ -1045,23 +1046,28 @@ model RoutineLog {
 }
 
 model Note {
-  id         String   @id @default(uuid()) @db.VarChar(36)
-  userId     String   @map("user_id") @db.VarChar(36)
-  title      String   @db.VarChar(200)
-  content    String   @db.Text
-  category   String   @default("General") @db.VarChar(64)
-  forDate    String?  @map("for_date") @db.VarChar(10)
-  tags       Json?
-  isPinned   Boolean  @default(false) @map("is_pinned")
-  isArchived Boolean  @default(false) @map("is_archived")
-  color      String?  @db.VarChar(24)
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  userId       String   @map("user_id") @db.VarChar(36)
+  contactId    String?  @map("contact_id") @db.VarChar(36)
+  attachmentId String?  @map("attachment_id") @db.VarChar(36)
+  title        String   @db.VarChar(200)
+  content      String   @db.Text
+  category     String   @default("General") @db.VarChar(64)
+  forDate      String?  @map("for_date") @db.VarChar(10)
+  tags         Json?
+  isPinned     Boolean  @default(false) @map("is_pinned")
+  isArchived   Boolean  @default(false) @map("is_archived")
+  color        String?  @db.VarChar(24)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contact    Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  attachment Attachment? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
 
   @@index([userId, isArchived, isPinned, updatedAt])
   @@index([userId, forDate])
+  @@index([userId, contactId])
   @@map("notes")
 }
 
@@ -1196,6 +1202,7 @@ model Attachment {
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions Transaction[]
+  notes        Note[]
 
   @@index([userId, entityType, entityId])
   @@map("attachments")

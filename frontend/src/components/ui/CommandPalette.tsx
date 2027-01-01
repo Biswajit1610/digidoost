@@ -8,13 +8,16 @@ import {
   CheckSquare,
   Clock,
   CreditCard,
+  Footprints,
   HandCoins,
+  HeartHandshake,
   LayoutDashboard,
   MessageSquareText,
   Pill,
   Search,
   Settings,
   Smartphone,
+  Users,
 } from 'lucide-react';
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -25,6 +28,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const commands = useMemo(
     () => [
       { to: '/notes', label: t('nav.notes'), icon: BookOpen },
+      { to: '/diary', label: 'Digital Diary', icon: BookOpen },
+      { to: '/circle', label: t('nav.circle'), icon: Users },
       { to: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
       { to: '/medicines', label: t('nav.medicines'), icon: Pill },
       { to: '/calendar', label: t('nav.calendar'), icon: CalendarDays },
@@ -33,6 +38,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       { to: '/reminders', label: t('nav.reminders'), icon: Clock },
       { to: '/tasks', label: t('nav.tasks'), icon: CheckSquare },
       { to: '/routines', label: t('nav.routines'), icon: Activity },
+      { to: '/family-care', label: t('nav.familyCare'), icon: HeartHandshake },
+      { to: '/wellness', label: t('nav.wellness'), icon: Footprints },
       { to: '/mobile-hub', label: t('nav.mobile'), icon: Smartphone },
       { to: '/settings', label: t('nav.settings'), icon: Settings },
       { to: '/chat', label: t('nav.chat'), icon: MessageSquareText },

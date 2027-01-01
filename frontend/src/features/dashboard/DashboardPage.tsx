@@ -109,7 +109,7 @@ interface DashboardOverview {
     totalBorrowedOutstanding: string;
     netReceivable: string;
   };
-  recentNotes?: Array<{ id: string; title: string; content: string; category: string; forDate?: string | null; updatedAt: string }>;
+  recentNotes?: Array<{ id: string; title: string; content: string; category: string; forDate?: string | null; contact?: { id: string; name: string } | null; updatedAt: string }>;
   dailySummary: string;
 }
 
@@ -391,23 +391,31 @@ export function DashboardPage() {
 
       {/* SECTION 1 (NOTES FIRST) + DAILY EXPENSE TRACKER & MONTHLY LIMIT WALLET */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Notes First Card */}
+        {/* Notes & Digital Diary Card */}
         <AppCard className="lg:col-span-5">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-white">
               <BookOpen className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               {t('nav.notes')}
             </h2>
-            <Link to="/notes" className="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400">
-              {t('common.viewAll')} →
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link to="/diary" className="rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300">
+                📔 {lang === 'bn' ? 'ডায়েরি' : 'Diary'}
+              </Link>
+              <Link to="/notes" className="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400">
+                {t('common.viewAll')} →
+              </Link>
+            </div>
           </div>
           <div className="space-y-2">
             {(data.recentNotes ?? []).slice(0, 4).map((n) => (
               <div key={n.id} className="app-subcard p-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="truncate font-bold text-slate-900 dark:text-white">{n.title}</span>
-                  <Badge variant="indigo">{n.forDate || n.category}</Badge>
+                  <div className="flex items-center gap-1">
+                    {n.contact && <Badge variant="teal">To: {n.contact.name}</Badge>}
+                    <Badge variant="indigo">{n.forDate || n.category}</Badge>
+                  </div>
                 </div>
                 {n.content && n.content !== n.title && (
                   <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-600 dark:text-slate-300">{n.content}</p>

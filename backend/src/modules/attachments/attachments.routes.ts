@@ -16,7 +16,19 @@ const ALLOWED_MIMES: Record<string, string> = {
   'image/webp': 'webp',
   'image/gif': 'gif',
   'application/pdf': 'pdf',
+  'audio/webm': 'webm',
+  'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/aac': 'aac',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/ogg': 'ogg',
+  'audio/wav': 'wav',
 };
+
+function normalizeMime(raw: string | undefined): string {
+  return (raw || '').split(';')[0].trim().toLowerCase();
+}
 
 const UPLOAD_ROOT = path.resolve(process.cwd(), 'uploads');
 
@@ -24,8 +36,9 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (ALLOWED_MIMES[file.mimetype]) cb(null, true);
-    else cb(new BadRequestError('Only JPG, PNG, WebP, GIF, or PDF receipts/documents up to 5 MB are supported.'));
+    const baseMime = normalizeMime(file.mimetype);
+    if (ALLOWED_MIMES[baseMime]) cb(null, true);
+    else cb(new BadRequestError('Only JPG, PNG, WebP, GIF, PDF, or audio voice notes (WebM, MP3, M4A, OGG, WAV) up to 5 MB are supported.'));
   },
 });
 
@@ -66,13 +79,13 @@ router.post(
     if (!file) throw new BadRequestError('No file uploaded');
 
     const entityType = typeof req.body?.entityType === 'string' ? req.body.entityType.slice(0, 40) : 'RECEIPT';
-    if (entityType !== 'PAYMENT_PROOF') {
+    if (entityType !== 'PAYMENT_PROOF' && entityType !== 'DIARY_AUDIO') {
       const ent = await getEffectiveEntitlements(req.user.id);
       if (!ent.features.receiptUpload) {
         throw new ForbiddenError('Receipt uploads are not included in your current plan.');
       }
       const existingCount = await prisma.attachment.count({
-        where: { userId: req.user.id, entityType: { not: 'PAYMENT_PROOF' } },
+        where: { userId: req.user.id, entityType: { notIn: ['PAYMENT_PROOF', 'DIARY_AUDIO'] } },
       });
       if (existingCount >= ent.maxReceipts) {
         throw new ForbiddenError(
@@ -81,7 +94,8 @@ router.post(
       }
     }
 
-    const ext = ALLOWED_MIMES[file.mimetype] || 'bin';
+    const baseMime = normalizeMime(file.mimetype);
+    const ext = ALLOWED_MIMES[baseMime] || 'bin';
     const userDir = path.join(UPLOAD_ROOT, req.user.id);
     await fs.mkdir(userDir, { recursive: true });
 
@@ -102,7 +116,7 @@ router.post(
         entityId,
         originalName: (file.originalname || storedName).slice(0, 255),
         storedName,
-        mimeType: file.mimetype,
+        mimeType: baseMime || file.mimetype,
         sizeBytes: file.size,
         sha256,
         storagePath: fullPath,
