@@ -687,7 +687,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 overflow-x-clip px-3.5 py-4 sm:p-6">
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 overflow-x-clip px-3.5 py-4 sm:p-6 lg:pr-16">
           {!caps.isStandalone && (
             <InstallAppPrompt variant="banner" sessionDismissKey="dd_install_dismissed" />
           )}

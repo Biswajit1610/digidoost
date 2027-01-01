@@ -442,9 +442,10 @@ export function NotesMemoryPage({ defaultTab = 'notes' }: { defaultTab?: 'notes'
         <button
           type="button"
           onClick={() => setTab('diary')}
-          className={`rounded-lg px-4 py-1.5 text-xs font-bold ${tab === 'diary' ? 'bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-200'}`}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold ${tab === 'diary' ? 'bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-200'}`}
         >
-          📔 {lang === 'bn' ? 'ডিজিটাল ডায়েরি' : 'Digital Diary'} ({notes.filter((n) => n.category === 'Diary' || n.contactId).length})
+          <BookOpen className="h-3.5 w-3.5" />
+          {lang === 'bn' ? 'ডিজিটাল ডায়েরি' : 'Digital Diary'} ({notes.filter((n) => n.category === 'Diary' || n.contactId).length})
         </button>
         <button
           type="button"
