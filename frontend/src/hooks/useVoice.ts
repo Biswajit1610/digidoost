@@ -298,9 +298,10 @@ export function useVoice(options?: { lang?: string; rate?: number; pitch?: numbe
         setTranscript(full);
         onResultText?.(full);
 
+        // Give generous pauses so users can say "...এক মিনিট পর অ্যালার্ম দাও ... রিমাইন্ডার ... ওষুধ খেতে হবে"
+        // without getting cut off mid-sentence! Never auto-complete inside onresult on mobile.
         clearSilenceTimer();
-        if (!isMobileUa) {
-          // Wait ~1.8s of silence after speech so natural Bengali/Hindi pauses finish cleanly
+        if (!isMobileUa && onFinalComplete) {
           silenceTimerRef.current = setTimeout(() => {
             if (!finalDispatchedRef.current && finalBufferRef.current.trim()) {
               finalDispatchedRef.current = true;
@@ -310,12 +311,9 @@ export function useVoice(options?: { lang?: string; rate?: number; pitch?: numbe
               } catch {
                 // ignore
               }
-              onFinalComplete?.(finalStr);
+              onFinalComplete(finalStr);
             }
-          }, allFinal ? 1300 : 2100);
-        } else if (allFinal && !finalDispatchedRef.current) {
-          finalDispatchedRef.current = true;
-          onFinalComplete?.(full);
+          }, allFinal ? 4500 : 5500);
         }
       };
 

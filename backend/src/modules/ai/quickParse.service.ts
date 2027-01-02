@@ -16,6 +16,10 @@ export interface QuickParsedActionResult {
 }
 
 function splitMultiClauseCommand(input: string): string[] {
+  // Never split across an explicit "time + alarm, রিমাইন্ডার <spoken message>" single-alarm sentence!
+  if (/(?:অ্যালার্ম|এলার্ম|अलार्म|\balarm\b)/i.test(input) && /(?:রিমাইন্ডার|রিমেইন্ডার|রিমান্ডার|रिमाइंडर|\breminder\b)/i.test(input)) {
+    return [input.trim()];
+  }
   return input
     .split(/(?:\s+(?:and|also|&)\s+|[,;।\n]+|\s+(?:এবং|আর|আরও)\s+|\s+(?:और|तथा)\s+)/i)
     .map((s) => s.trim())
@@ -36,6 +40,47 @@ export async function parseAndExecuteQuickCommand(params: {
   const actions: QuickParsedActionResult[] = [];
 
   for (const clause of clauses.length > 0 ? clauses : [params.text]) {
+    // 0. Explicit "alarm + রিমাইন্ডার <spoken message>" ALWAYS creates a spoken alarm + clean note first
+    const hasExplicitVoiceReminderSplit =
+      /(?:অ্যালার্ম|এলার্ম|अलार्म|\balarm\b)/i.test(clause) &&
+      /(?:রিমাইন্ডার|রিমেইন্ডার|রিমান্ডার|रिमाइंडर|\breminder\b)/i.test(clause);
+    if (hasExplicitVoiceReminderSplit) {
+      const remParsed = parseNaturalReminder(clause, tz);
+      if (remParsed) {
+        const rem = await createReminderRecord({
+          userId: params.userId,
+          title: remParsed.title,
+          description: `Alarm speaks: "${remParsed.spokenMessage}"\nOriginal: ${remParsed.originalText}`,
+          category: remParsed.category,
+          priority: remParsed.priority,
+          scheduledAt: new Date(remParsed.scheduledAtUtc),
+          timezone: tz,
+          isRecurring: Boolean(remParsed.recurrenceFrequency),
+          frequency: remParsed.recurrenceFrequency,
+          metadata: { spokenMessage: remParsed.spokenMessage, originalVoiceText: remParsed.originalText },
+        });
+        const noteDate = new Date(remParsed.scheduledAtUtc).toLocaleDateString('en-CA', { timeZone: tz });
+        await prisma.note
+          .create({
+            data: {
+              userId: params.userId,
+              title: `⏰ ${remParsed.spokenMessage.slice(0, 175)}`,
+              content: `অ্যালার্ম সময়: ${remParsed.humanScheduleDesc}\nবাজার সময় বলবে: "${remParsed.spokenMessage}"\nমূল ভয়েস: ${remParsed.originalText}`,
+              category: 'Alarm Note',
+              forDate: noteDate,
+              tags: ['alarm-reminder'],
+            },
+          })
+          .catch(() => undefined);
+        actions.push({
+          module: 'REMINDER',
+          summary: `Alarm (${remParsed.humanScheduleDesc}) — বলবে: "${remParsed.spokenMessage}" (নোটও সেভ হয়েছে)`,
+          recordId: rem.id,
+        });
+        continue;
+      }
+    }
+
     // 1. Check Family Care mention (Dad/Mom/Elder/Child pill/doctor/vaccination)
     const familyTargetMatch = clause.match(
       /\b(dad|father|mom|mother|maa|baba|parent|child|kid|son|daughter|grandma|grandpa)\b|(বাবা|মা|দাদু|ঠাকুমা|সন্তান|ছেলে|মেয়ে|মেয়ে)|(पापा|माँ|मां|दादा|बच्चे)/i
@@ -182,16 +227,41 @@ export async function parseAndExecuteQuickCommand(params: {
       const rem = await createReminderRecord({
         userId: params.userId,
         title: remParsed.title,
+        description: remParsed.hasExplicitReminderMessage
+          ? `Alarm speaks: "${remParsed.spokenMessage}"\nOriginal: ${remParsed.originalText}`
+          : null,
         category: remParsed.category,
         priority: remParsed.priority,
         scheduledAt: new Date(remParsed.scheduledAtUtc),
         timezone: tz,
         isRecurring: Boolean(remParsed.recurrenceFrequency),
         frequency: remParsed.recurrenceFrequency,
+        metadata: remParsed.hasExplicitReminderMessage
+          ? { spokenMessage: remParsed.spokenMessage, originalVoiceText: remParsed.originalText }
+          : undefined,
       });
+
+      if (remParsed.hasExplicitReminderMessage) {
+        const noteDate = new Date(remParsed.scheduledAtUtc).toLocaleDateString('en-CA', { timeZone: tz });
+        await prisma.note
+          .create({
+            data: {
+              userId: params.userId,
+              title: `⏰ ${remParsed.spokenMessage.slice(0, 175)}`,
+              content: `অ্যালার্ম সময়: ${remParsed.humanScheduleDesc}\nবাজার সময় বলবে: "${remParsed.spokenMessage}"\nমূল ভয়েস: ${remParsed.originalText}`,
+              category: 'Alarm Note',
+              forDate: noteDate,
+              tags: ['alarm-reminder'],
+            },
+          })
+          .catch(() => undefined);
+      }
+
       actions.push({
         module: 'REMINDER',
-        summary: `Alarm (${remParsed.humanScheduleDesc}): ${remParsed.title}`,
+        summary: remParsed.hasExplicitReminderMessage
+          ? `Alarm (${remParsed.humanScheduleDesc}) — বলবে: "${remParsed.spokenMessage}" (নোটও সেভ হয়েছে)`
+          : `Alarm (${remParsed.humanScheduleDesc}): ${remParsed.title}`,
         recordId: rem.id,
       });
       continue;

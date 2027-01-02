@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { BellRing, CalendarPlus, CheckCircle2, Clock, History, Plus, Repeat, Trash2, Volume2, X } from 'lucide-react';
+import { BellRing, CalendarPlus, CheckCircle2, Clock, History, Mic, Plus, Repeat, Trash2, Volume2, X } from 'lucide-react';
 import { api, extractApiError } from '../../services/api';
 import { useAuth } from '../../app/AuthContext';
 import { AppCard, Badge, EmptyState, Modal } from '../../components/ui/Primitives';
@@ -25,7 +25,8 @@ const DEFAULT_ADVANCE_PRESETS: Array<{ daysBefore: number; hour?: number; label:
 ];
 
 export function RemindersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith('bn') ? 'bn' : i18n.language.startsWith('hi') ? 'hi' : 'en';
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const tz = user?.preferences?.timezone || 'Asia/Kolkata';
@@ -214,6 +215,14 @@ export function RemindersPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => window.dispatchEvent(new Event('dd-open-voice-pa'))}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-teal-600 px-3 text-xs font-bold text-white shadow-sm hover:bg-teal-700"
+          >
+            <Mic className="h-4 w-4" />
+            {lang === 'bn' ? 'মুখে বলে অ্যালার্ম' : lang === 'hi' ? 'बोलकर अलार्म' : 'Voice Alarm'}
+          </button>
+          <button
+            type="button"
             onClick={() => {
               unlockAlarmAudio();
               if (ringTesting) {
@@ -237,6 +246,39 @@ export function RemindersPage() {
           </button>
           <button type="button" onClick={() => setModalOpen(true)} className="ui-btn-primary h-10 text-xs">
             <Plus className="h-4 w-4" /> {t('reminders.newAlarm')}
+          </button>
+        </div>
+      </div>
+
+      {/* Voice Reminder How-To Guide Banner */}
+      <div className="app-card border border-indigo-300/80 bg-gradient-to-r from-indigo-50/90 via-white to-teal-50/80 p-4 dark:border-indigo-700/80 dark:from-indigo-950/60 dark:via-slate-900 dark:to-teal-950/50">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1 text-xs leading-relaxed text-slate-800 dark:text-slate-100">
+            <p className="flex items-start gap-2 text-sm font-extrabold text-indigo-800 dark:text-indigo-200">
+              <Mic className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
+              <span>
+              {lang === 'bn'
+                ? 'রিমাইন্ডার বলার পর যা বলবেন, অ্যালার্ম বাজার সময় ঠিক সেটাই মুখে বলবে!'
+                : lang === 'hi'
+                ? 'रिमाइंडर बोलने के बाद जो बोलेंगे, अलार्म बजने पर वही बोलकर सुनाएगा!'
+                : 'Whatever you say after "reminder", Digidoost speaks aloud when the alarm rings!'}
+              </span>
+            </p>
+            <p className="text-[11px] text-slate-700 dark:text-slate-300">
+              {lang === 'bn'
+                ? 'উদাহরণ: "এক মিনিট পর অ্যালার্ম দাও, রিমাইন্ডার ওষুধ খেতে হবে" অথবা "এক মাস পর অ্যালার্ম দাও, রিমাইন্ডার বিদ্যুৎ বিল জমা দিতে হবে"। আপনার বলা কথা Digidoost নিজেই নোট হিসেবে লিখে রাখবে এবং কথা বলা শেষ করে Save / Send চাপার আগে অটোমেটিক আপডেট হবে না।'
+                : lang === 'hi'
+                ? 'उदाहरण: "1 मिनट बाद अलार्म लगाओ, रिमाइंडर दवाई खानी है" या "1 महीने बाद अलार्म लगाओ, रिमाइंडर बिल भरना है"। आपका संदेश Notes में भी लिख दिया जाएगा और बोलना खत्म करके Send दबाने से पहले ऑटो-सेव नहीं होगा।'
+                : 'Examples: "Set alarm in 1 minute, reminder take medicine" or "Set alarm in 1 month, reminder pay electricity bill". Digidoost writes it as a clean Note too and waits until you tap Send before saving.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('dd-open-voice-pa'))}
+            className="ui-btn-primary h-9 shrink-0 px-3.5 text-xs"
+          >
+            <Mic className="h-3.5 w-3.5" />
+            {lang === 'bn' ? 'এখনই বলুন' : lang === 'hi' ? 'अभी बोलें' : 'Speak Now'}
           </button>
         </div>
       </div>

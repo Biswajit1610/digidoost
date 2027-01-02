@@ -278,21 +278,39 @@ export async function syncNativeAlarms(reminders: ReminderItem[]): Promise<void>
 
     if (upcoming.length > 0) {
       await LocalNotifications.schedule({
-        notifications: upcoming.map(({ reminder, atMs }) => ({
-          id: hashReminderId(reminder.id),
-          title: `⏰ ${reminder.title}`,
-          body: reminder.description || `${reminder.category} reminder from Digidoost`,
-          channelId: ALARM_CHANNEL_ID,
-          schedule: {
-            at: new Date(atMs),
-            allowWhileIdle: true,
-          },
-          extra: {
-            reminderId: reminder.id,
-            route: '/reminders',
-          },
-        })),
+        notifications: upcoming.map(({ reminder, atMs }) => {
+          const meta = (reminder.metadata || {}) as { spokenMessage?: string };
+          const bodyMsg = (meta.spokenMessage || reminder.description || reminder.title).trim();
+          return {
+            id: hashReminderId(reminder.id),
+            title: `⏰ ${reminder.title}`,
+            body: bodyMsg,
+            channelId: ALARM_CHANNEL_ID,
+            schedule: {
+              at: new Date(atMs),
+              allowWhileIdle: true,
+            },
+            extra: {
+              reminderId: reminder.id,
+              route: '/reminders',
+            },
+          };
+        }),
       });
+    }
+
+    // Also schedule background Android TextToSpeech broadcast so alarms speak the exact message even when closed!
+    const bridge = getNativeBridge();
+    if (bridge?.scheduleSpokenAlarmsJson) {
+      const spokenPayload = upcoming.map(({ reminder, atMs }) => {
+        const meta = (reminder.metadata || {}) as { spokenMessage?: string };
+        return {
+          id: hashReminderId(reminder.id),
+          atMs,
+          text: (meta.spokenMessage || reminder.title || '').trim(),
+        };
+      });
+      bridge.scheduleSpokenAlarmsJson(JSON.stringify(spokenPayload));
     }
 
     try {
@@ -416,6 +434,7 @@ interface DigidoostNativeWindowBridge {
   getAppVersionJson?: () => string;
   applyWebOtaUpdate?: (zipUrl: string, targetWebVersion: string, expectedSha256: string) => void;
   downloadAndInstallApk?: (apkUrl: string, versionName: string) => void;
+  scheduleSpokenAlarmsJson?: (jsonArray: string) => void;
 }
 
 function getNativeBridge(): DigidoostNativeWindowBridge | null {

@@ -14,6 +14,8 @@ export type DetectedReminderCategory =
 
 export interface ParsedReminderIntent {
   title: string;
+  spokenMessage: string;
+  hasExplicitReminderMessage: boolean;
   originalText: string;
   scheduledAtUtc: string;
   category: DetectedReminderCategory;
@@ -117,7 +119,7 @@ const RELATIVE_NUMBER_WORDS: Array<[RegExp, number]> = [
   [/\bten\b/gi, 10],
   [/\btwo\b/gi, 2],
   [/\bone\b/gi, 1],
-  [/\ba\s+(?=minute|min|hour|hr|day|week)\b/gi, 1],
+  [/\ba\s+(?=minute|min|hour|hr|day|week|month|year)\b/gi, 1],
   [/\ban\s+(?=hour|hr)\b/gi, 1],
   [/\bcouple\s+(?:of\s+)?/gi, 2],
   [/\bfew\s+/gi, 3],
@@ -207,7 +209,7 @@ function replaceDurationNumberWords(text: string): string {
   // Replace word immediately before duration unit (safe: never touches "একটা অ্যালার্ম"!)
   for (const [rx, num] of RELATIVE_NUMBER_WORDS) {
     const unitPattern = new RegExp(
-      `(?:^|\\s)(${rx.source})\\s*(মিনিট|মিনিটে|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ|मिनट|घंटे|घंटा|दिन|सप्ताह|minutes?|mins?|hours?|hrs?|days?|weeks?)(?=\\s|$|[.,!?;।])`,
+      `(?:^|\\s)(${rx.source})\\s*(মিনিট|মিনিটে|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ|মাস|মাসে|বছর|বছরে|मिनट|घंटे|घंटा|दिन|सप्ताह|महीना|महीने|महीनों|साल|वर्ष|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)(?=\\s|$|[.,!?;।])`,
       'gi'
     );
     out = out.replace(unitPattern, (full, _w, unit) => {
@@ -287,19 +289,19 @@ export function resolveDateTimeFromText(originalText: string, timezone: string):
   const zone = safeTimezone(timezone);
   const nowLocal = DateTime.now().setZone(zone);
 
-  // Check Bengali relative durations ("1 মিনিট পর", "10 মিনিট পরে", "30 মিনিট বাদে", "2 ঘণ্টা পর", "1 মিনিট")
+  // Check Bengali relative durations ("1 মিনিট পর", "10 মিনিট পরে", "1 মাস পর", "2 ঘণ্টা পর", "1 বছর পর")
   const inBnMatch = relText.match(
-    /(\d+)\s*(মিনিট|মিনিটে|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ)(?:\s*(?:পর|পরে|বাদে|মধ্যে))?/
+    /(\d+)\s*(মিনিট|মিনিটে|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ|মাস|মাসে|বছর|বছরে)(?:\s*(?:পর|পরে|বাদে|মধ্যে))?/
   );
-  // Check Hindi relative durations ("1 मिनट बाद", "10 मिनट में", "2 घंटे बाद")
+  // Check Hindi relative durations ("1 मिनट बाद", "1 महीने बाद", "2 घंटे बाद", "1 साल बाद")
   const inHiMatch = relText.match(
-    /(\d+)\s*(मिनट|घंटे|घंटा|दिन|सप्ताह)(?:\s*(?:बाद|में|के\s*बाद))?/
+    /(\d+)\s*(मिनट|घंटे|घंटा|दिन|सप्ताह|महीना|महीने|महीनों|साल|वर्ष)(?:\s*(?:बाद|में|के\s*बाद))?/
   );
-  // Check English relative durations: "in 5 min", "after 5 min", "5 minutes later", "5 mins from now", "5 min"
+  // Check English relative durations: "in 5 min", "in 1 month", "1 month later", "after 5 min"
   const inEnMatch =
-    relText.match(/\b(?:in|after|within)\s+(\d+)\s*(minute|minutes|min|mins|hour|hours|hr|hrs|day|days|week|weeks)\b/i) ||
-    relText.match(/\b(\d+)\s*(minute|minutes|min|mins|hour|hours|hr|hrs|day|days|week|weeks)\s*(?:later|from\s+now|after|hence)\b/i) ||
-    relText.match(/\b(?:alarm|remind(?:er)?)\s+(?:for|at)?\s*(\d+)\s*(minute|minutes|min|mins|hour|hours|hr|hrs)\b/i);
+    relText.match(/\b(?:in|after|within)\s+(\d+)\s*(minute|minutes|min|mins|hour|hours|hr|hrs|day|days|week|weeks|month|months|year|years)\b/i) ||
+    relText.match(/\b(\d+)\s*(minute|minutes|min|mins|hour|hours|hr|hrs|day|days|week|weeks|month|months|year|years)\s*(?:later|from\s+now|after|hence)\b/i) ||
+    relText.match(/\b(?:alarm|remind(?:er)?)\s+(?:for|at|after)?\s*(\d+)\s*(minute|minutes|min|mins|hour|hours|hr|hrs|day|days|week|weeks|month|months|year|years)\b/i);
 
   if (inBnMatch) {
     const qty = Math.max(1, parseInt(inBnMatch[1], 10));
@@ -308,6 +310,8 @@ export function resolveDateTimeFromText(originalText: string, timezone: string):
     if (u.startsWith('ঘ')) return nowLocal.plus({ hours: qty });
     if (u.startsWith('দিন')) return nowLocal.plus({ days: qty });
     if (u.startsWith('সপ্তাহ')) return nowLocal.plus({ weeks: qty });
+    if (u.startsWith('মাস')) return nowLocal.plus({ months: qty });
+    if (u.startsWith('বছর')) return nowLocal.plus({ years: qty });
   }
   if (inHiMatch) {
     const qty = Math.max(1, parseInt(inHiMatch[1], 10));
@@ -316,6 +320,8 @@ export function resolveDateTimeFromText(originalText: string, timezone: string):
     if (u.startsWith('घं')) return nowLocal.plus({ hours: qty });
     if (u.startsWith('दिन')) return nowLocal.plus({ days: qty });
     if (u.startsWith('सप्ताह')) return nowLocal.plus({ weeks: qty });
+    if (u.startsWith('महीन')) return nowLocal.plus({ months: qty });
+    if (u.startsWith('साल') || u.startsWith('वर्ष')) return nowLocal.plus({ years: qty });
   }
   if (inEnMatch) {
     const qty = Math.max(1, parseInt(inEnMatch[1], 10));
@@ -324,6 +330,8 @@ export function resolveDateTimeFromText(originalText: string, timezone: string):
     if (unit.startsWith('h')) return nowLocal.plus({ hours: qty });
     if (unit.startsWith('d')) return nowLocal.plus({ days: qty });
     if (unit.startsWith('w')) return nowLocal.plus({ weeks: qty });
+    if (unit.startsWith('mo')) return nowLocal.plus({ months: qty });
+    if (unit.startsWith('y')) return nowLocal.plus({ years: qty });
   }
 
   // 2. Absolute clock times ("সকাল ৬টা", "6:30 PM", "রাত ১১টা", "tomorrow 8 AM")
@@ -643,14 +651,70 @@ export function parseNaturalFinance(rawText: string): ParsedFinanceNoteIntent | 
   };
 }
 
+/**
+ * Extracts the exact message spoken AFTER the trigger word "রিমাইন্ডার" / "reminder" / "रिमाइंडर"
+ * so Digidoost speaks and saves ONLY the clean message when the alarm rings!
+ *
+ * Examples:
+ * - "এক মিনিট পর অ্যালার্ম দাও, রিমাইন্ডার ওষুধ খেতে হবে" -> { timePart: "এক মিনিট পর অ্যালার্ম দাও", spokenMessage: "ওষুধ খেতে হবে", explicit: true }
+ * - "এক মাস পর অ্যালার্ম দিয়ে দাও, রিমাইন্ডার - বিদ্যুৎ বিল জমা" -> { timePart: "এক মাস পর অ্যালার্ম দিয়ে দাও", spokenMessage: "বিদ্যুৎ বিল জমা", explicit: true }
+ * - "1 minute alarm reminder drink water" -> { timePart: "1 minute alarm", spokenMessage: "drink water", explicit: true }
+ */
+export function extractReminderSpokenMessage(originalText: string): {
+  timePart: string;
+  spokenMessage: string;
+  explicit: boolean;
+} {
+  const triggerRx =
+    /(?:[,;।\-—:\s]+|^)(রিমাইন্ডার|রিমেইন্ডার|রিমান্ডার|রিমাইন্ড|रिमाइंडर|रिमाईंडर|reminder|remind\s+me(?:\s+(?:to|that|about))?)(?:[,;।\-—:\s]+(?:যে|বলবে|বলো|লিখো|कि|saying|that|to|about)?[,;।\-—:\s]*|[,;।\-—:\s]+)/i;
+
+  const match = triggerRx.exec(originalText);
+  if (!match) {
+    return {
+      timePart: originalText,
+      spokenMessage: originalText.slice(0, 190),
+      explicit: false,
+    };
+  }
+
+  const before = originalText.slice(0, match.index).replace(/[,;।\-—:\s]+$/g, '').trim();
+  const after = originalText
+    .slice(match.index + match[0].length)
+    .replace(/^[,;।\-—:\s]+/g, '')
+    .replace(/[,;।\-—:\s]+$/g, '')
+    .trim();
+
+  // Handle "রিমাইন্ডার <message>" spoken right after the time/alarm phrase
+  if (after && after.length >= 2) {
+    // Strip trailing filler like "এটা বলে দিও" / "বলবে" / "অ্যালার্মে বলবে" only if at very end
+    const cleanedAfter = after
+      .replace(/\s*(?:এটা\s+অ্যালার্মে\s+বলবে|অ্যালার্মে\s+বলবে|এটা\s+বলবে|বলে\s+দিও|বলে\s+দেবে|বোলো|বলুন|बोल\s+देना|बोलना)$/i, '')
+      .trim();
+    return {
+      timePart: before || originalText,
+      spokenMessage: (cleanedAfter || after).slice(0, 190),
+      explicit: true,
+    };
+  }
+
+  return {
+    timePart: originalText,
+    spokenMessage: originalText.slice(0, 190),
+    explicit: false,
+  };
+}
+
 export function parseNaturalReminder(rawText: string, timezone: string): ParsedReminderIntent | null {
   const originalText = rawText.trim();
+  const split = extractReminderSpokenMessage(originalText);
+
   if (
-    parseNaturalAlarmAction(originalText) ||
-    parseNaturalWhatsAppOrCall(originalText) ||
-    parseNaturalFinance(originalText) ||
-    parseNaturalDebtObligation(originalText) ||
-    parseNaturalTaskIntent(originalText, timezone)
+    !split.explicit &&
+    (parseNaturalAlarmAction(originalText) ||
+      parseNaturalWhatsAppOrCall(originalText) ||
+      parseNaturalFinance(originalText) ||
+      parseNaturalDebtObligation(originalText) ||
+      parseNaturalTaskIntent(originalText, timezone))
   ) {
     return null;
   }
@@ -658,6 +722,7 @@ export function parseNaturalReminder(rawText: string, timezone: string): ParsedR
   const text = normalizeIndicDigits(originalText);
 
   const hasExplicitReminderTrigger =
+    split.explicit ||
     /\b(remind|reminder|alarm|alert|notify|schedule)\b/i.test(text) ||
     /(রিমাইন্ড|মনে কর|মনে রাখ|অ্যালার্ম|এলার্ম|বলে দিও|ডেকে দিও|বাজাও)/i.test(text) ||
     /(अलार्म|रिमाइंडर|याद\s+दिला)/i.test(text);
@@ -672,17 +737,24 @@ export function parseNaturalReminder(rawText: string, timezone: string): ParsedR
   else if (/\b(every\s*year|yearly|annual)\b/i.test(text) || /(প্রতি\s*বছর|हर\s*साल)/.test(text))
     recurrenceFrequency = 'YEARLY';
 
-  let targetLocal = resolveDateTimeFromText(originalText, timezone);
+  // Resolve time from the BEFORE-"রিমাইন্ডার" part first so numbers inside the reminder note never confuse the alarm clock!
+  let targetLocal =
+    resolveDateTimeFromText(split.timePart, timezone) ||
+    (split.explicit ? resolveDateTimeFromText(originalText, timezone) : null);
+
   if (!targetLocal && hasExplicitReminderTrigger) {
     targetLocal = DateTime.now().setZone(safeTimezone(timezone)).plus({ hours: 1 }).set({ second: 0, millisecond: 0 });
   }
   if (!targetLocal) return null;
 
+  const finalTitle = (split.explicit ? split.spokenMessage : originalText).slice(0, 190);
   return {
-    title: originalText.slice(0, 190),
+    title: finalTitle,
+    spokenMessage: split.spokenMessage.slice(0, 190),
+    hasExplicitReminderMessage: split.explicit,
     originalText,
     scheduledAtUtc: targetLocal.toUTC().toISO() ?? new Date(Date.now() + 3600000).toISOString(),
-    category: inferCategory(originalText),
+    category: inferCategory(split.explicit ? split.spokenMessage : originalText),
     priority: inferPriority(originalText),
     recurrenceFrequency,
     humanScheduleDesc: targetLocal.setLocale('en-IN').toFormat('ccc, dd LLL • hh:mm a (ZZZZ)'),

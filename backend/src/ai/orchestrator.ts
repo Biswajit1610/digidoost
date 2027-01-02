@@ -394,6 +394,9 @@ async function executeLocalCompanionIntelligence(params: {
       toolName: 'create_reminder',
       rawArgs: {
         title: parsedReminder.title,
+        description: parsedReminder.hasExplicitReminderMessage
+          ? `Alarm speaks: "${parsedReminder.spokenMessage}"\nOriginal: ${parsedReminder.originalText}`
+          : undefined,
         scheduledAtIso: parsedReminder.scheduledAtUtc,
         category: parsedReminder.category,
         priority: parsedReminder.priority,
@@ -403,18 +406,39 @@ async function executeLocalCompanionIntelligence(params: {
     });
     outcomes.push(out);
     if (out.status === 'SUCCESS') {
+      if (parsedReminder.hasExplicitReminderMessage) {
+        const noteDate = new Date(parsedReminder.scheduledAtUtc).toLocaleDateString('en-CA', { timeZone: params.timezone });
+        await prisma.note
+          .create({
+            data: {
+              userId: params.userId,
+              title: `⏰ ${parsedReminder.spokenMessage.slice(0, 175)}`,
+              content: `অ্যালার্ম সময়: ${parsedReminder.humanScheduleDesc}\nবাজার সময় বলবে: "${parsedReminder.spokenMessage}"\nমূল ভয়েস: ${parsedReminder.originalText}`,
+              category: 'Alarm Note',
+              forDate: noteDate,
+              tags: ['alarm-reminder'],
+            },
+          })
+          .catch(() => undefined);
+      }
       const reply =
         lang === 'en'
-          ? `### ⏰ Alarm & Reminder Set!\n- **Reminder:** "${parsedReminder.title}"\n- **Time (${params.timezone}):** ${parsedReminder.humanScheduleDesc}${
+          ? `### ⏰ Alarm & Reminder Set!\n- **Spoken Message at Alarm:** "${parsedReminder.spokenMessage}"\n- **Time (${params.timezone}):** ${parsedReminder.humanScheduleDesc}${
               parsedReminder.recurrenceFrequency ? ` (Repeats: **${parsedReminder.recurrenceFrequency}**)` : ''
-            }\n- **Category:** ${parsedReminder.category}\n\nYour app will ring with sound and alert notifications on time!`
+            }\n- **Category:** ${parsedReminder.category}${
+              parsedReminder.hasExplicitReminderMessage ? '\n- **Saved Note:** Added cleanly to your Notes as an Alarm Note.' : ''
+            }\n\nWhen the alarm rings, Digidoost will ring and speak this message aloud!`
           : lang === 'hi'
-          ? `### ⏰ अलार्म व रिमाइंडर सेट हो गया!\n- **विवरण:** "${parsedReminder.title}"\n- **समय (${params.timezone}):** ${parsedReminder.humanScheduleDesc}${
+          ? `### ⏰ अलार्म व रिमाइंडर सेट हो गया!\n- **अलार्म बजने पर बोलेगा:** "${parsedReminder.spokenMessage}"\n- **समय (${params.timezone}):** ${parsedReminder.humanScheduleDesc}${
               parsedReminder.recurrenceFrequency ? ` (दोहराव: **${parsedReminder.recurrenceFrequency}**)` : ''
-            }\n- **श्रेणी:** ${parsedReminder.category}\n\nनिर्धारित समय पर ऐप में अलार्म बजेगा और नोटिफिकेशन आएगा!`
-          : `### ⏰ অ্যালার্ম ও রিমাইন্ডার সেট হয়ে গেছে!\n- **যা বলেছেন:** "${parsedReminder.title}"\n- **সময় (${params.timezone}):** ${parsedReminder.humanScheduleDesc}${
+            }\n- **श्रेणी:** ${parsedReminder.category}${
+              parsedReminder.hasExplicitReminderMessage ? '\n- **नोट:** यह संदेश आपके Notes में भी साफ लिख दिया गया है।' : ''
+            }\n\nनिर्धारित समय पर अलार्म बजेगा और यह संदेश बोलकर सुनाएगा!`
+          : `### ⏰ অ্যালার্ম ও রিমাইন্ডার সেট হয়ে গেছে!\n- **অ্যালার্ম বাজার সময় বলবে:** "${parsedReminder.spokenMessage}"\n- **সময় (${params.timezone}):** ${parsedReminder.humanScheduleDesc}${
               parsedReminder.recurrenceFrequency ? ` (পুনরাবৃত্তি: **${parsedReminder.recurrenceFrequency}**)` : ''
-            }\n- **ক্যাটাগরি:** ${parsedReminder.category}\n\nনির্ধারিত সময়ে অ্যাপ খোলা থাকলে অ্যালার্ম বেজে উঠবে এবং নোটিফিকেশন আসবে!`;
+            }\n- **ক্যাটাগরি:** ${parsedReminder.category}${
+              parsedReminder.hasExplicitReminderMessage ? '\n- **নোট:** বোঝার সুবিধার জন্য আপনার Notes-এও পরিষ্কারভাবে লিখে রাখা হয়েছে।' : ''
+            }\n\nনির্ধারিত সময়ে অ্যালার্ম বেজে উঠবে এবং ঠিক এই কথাটাই মুখে বলে শোনাবে!`;
       return { reply, toolOutcomes: outcomes };
     }
   }

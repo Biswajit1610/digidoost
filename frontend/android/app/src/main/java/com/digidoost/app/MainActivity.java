@@ -1,5 +1,7 @@
 package com.digidoost.app;
 
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -32,9 +34,12 @@ import java.net.URL;
 import java.security.MessageDigest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
+    public static volatile boolean isAppInForeground = false;
+
     private static final String PREFS_NAME = "dd_updater";
     private static final String KEY_ACTIVE_WEB_VERSION = "activeWebVersion";
     private static final String KEY_OTA_NATIVE_CODE = "otaNativeVersionCode";
@@ -60,6 +65,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        isAppInForeground = true;
         applySystemBarInsetsAndColors();
         if (pendingApkInstall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (getPackageManager().canRequestPackageInstalls()) {
@@ -70,6 +76,12 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         }
+    }
+
+    @Override
+    public void onPause() {
+        isAppInForeground = false;
+        super.onPause();
     }
 
     private long getCurrentVersionCode() {
@@ -438,6 +450,67 @@ public class MainActivity extends BridgeActivity {
                     updateInProgress = false;
                 }
             }).start();
+        }
+
+        @JavascriptInterface
+        public void scheduleSpokenAlarmsJson(String jsonArray) {
+            try {
+                AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                if (am == null) return;
+
+                SharedPreferences prefs = getSharedPreferences("dd_spoken_alarms", MODE_PRIVATE);
+                String prevRaw = prefs.getString("ids", "[]");
+                JSONArray prevIds = new JSONArray(prevRaw);
+                for (int i = 0; i < prevIds.length(); i++) {
+                    int oldId = prevIds.optInt(i, -1);
+                    if (oldId <= 0) continue;
+                    Intent cancelIntent = new Intent(MainActivity.this, SpokenAlarmReceiver.class);
+                    PendingIntent oldPi = PendingIntent.getBroadcast(
+                        MainActivity.this,
+                        oldId,
+                        cancelIntent,
+                        PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    if (oldPi != null) {
+                        am.cancel(oldPi);
+                        oldPi.cancel();
+                    }
+                }
+
+                JSONArray incoming = new JSONArray(jsonArray != null ? jsonArray : "[]");
+                JSONArray nextIds = new JSONArray();
+                long nowMs = System.currentTimeMillis();
+
+                for (int i = 0; i < incoming.length(); i++) {
+                    JSONObject item = incoming.optJSONObject(i);
+                    if (item == null) continue;
+                    int reqId = item.optInt("id", -1);
+                    long atMs = item.optLong("atMs", 0L);
+                    String text = item.optString("text", "").trim();
+                    if (reqId <= 0 || atMs <= nowMs + 4000L || text.isEmpty()) continue;
+
+                    Intent alarmIntent = new Intent(MainActivity.this, SpokenAlarmReceiver.class);
+                    alarmIntent.putExtra(SpokenAlarmReceiver.EXTRA_TEXT, text);
+                    PendingIntent pi = PendingIntent.getBroadcast(
+                        MainActivity.this,
+                        reqId,
+                        alarmIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi);
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi);
+                    } else {
+                        am.set(AlarmManager.RTC_WAKEUP, atMs, pi);
+                    }
+                    nextIds.put(reqId);
+                }
+
+                prefs.edit().putString("ids", nextIds.toString()).apply();
+            } catch (Exception ignored) {
+                // Keep app completely unaffected if OS restricts exact alarms
+            }
         }
 
         @JavascriptInterface

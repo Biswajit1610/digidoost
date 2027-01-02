@@ -7,6 +7,7 @@ import { useAuth } from '../../app/AuthContext';
 import { buildSmsUrl, buildWhatsAppUrl } from '../../hooks/useMobileCapabilities';
 import { trackContactInteraction } from '../../utils/contactTracker';
 import {
+  playNotificationChime,
   startAlarmRingtoneLoop,
   stopAlarmRingtoneLoop,
   unlockAlarmAudio,
@@ -101,8 +102,16 @@ export function LiveReminderMonitor() {
       return () => undefined;
     }
 
-    startAlarmRingtoneLoop();
     const first = ringingAlarms[0];
+    const spokenMeta = (first?.metadata || {}) as { spokenMessage?: string };
+    const messageToSpeak = (spokenMeta.spokenMessage || first?.title || '').trim();
+    const spokenLine = `${t('alarm.spokenPrefix')} ${messageToSpeak}`.trim();
+
+    let ringDelayTimer: number | null = null;
+    let repeatDelayTimer: number | null = null;
+    let repeatSpeakTimer: number | null = null;
+    let cancelled = false;
+
     if (first && !announcedIdsRef.current.has(first.id)) {
       announcedIdsRef.current.add(first.id);
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
@@ -112,8 +121,8 @@ export function LiveReminderMonitor() {
         // ignore vibrate restriction
       }
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        const notifTitle = `${t('alarm.browserNoticeTitle')}: ${first.title}`;
-        const notifBody = t('alarm.browserNoticeBody');
+        const notifTitle = `${t('alarm.browserNoticeTitle')}: ${messageToSpeak || first.title}`;
+        const notifBody = messageToSpeak || t('alarm.browserNoticeBody');
         const notifOpts: NotificationOptions = {
           body: notifBody,
           tag: `alarm-${first.id}`,
@@ -128,10 +137,34 @@ export function LiveReminderMonitor() {
           new Notification(notifTitle, notifOpts);
         }
       }
-      speak(`${t('alarm.spokenPrefix')} ${first.title}`);
+
+      // Play a crisp chime, speak the reminder message CLEARLY without ringtone drowning it out,
+      // then start the ringtone loop 4s later and re-announce the message every 20s!
+      playNotificationChime();
+      speak(spokenLine);
+      ringDelayTimer = window.setTimeout(() => {
+        if (!cancelled) startAlarmRingtoneLoop();
+      }, 4000);
+      repeatSpeakTimer = window.setInterval(() => {
+        if (cancelled) return;
+        stopAlarmRingtoneLoop();
+        speak(spokenLine);
+        if (repeatDelayTimer !== null) window.clearTimeout(repeatDelayTimer);
+        repeatDelayTimer = window.setTimeout(() => {
+          if (!cancelled) startAlarmRingtoneLoop();
+        }, 4000);
+      }, 20_000);
+    } else {
+      startAlarmRingtoneLoop();
     }
 
-    return () => stopAlarmRingtoneLoop();
+    return () => {
+      cancelled = true;
+      if (ringDelayTimer !== null) window.clearTimeout(ringDelayTimer);
+      if (repeatDelayTimer !== null) window.clearTimeout(repeatDelayTimer);
+      if (repeatSpeakTimer !== null) window.clearInterval(repeatSpeakTimer);
+      stopAlarmRingtoneLoop();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeAlarmIdsKey, muted]);
 

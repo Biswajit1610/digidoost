@@ -151,8 +151,8 @@ router.get(
       apkSizeBytes = 0;
     }
 
-    const versionCode = Number(releaseMeta.versionCode) || 6;
-    const versionName = String(releaseMeta.versionName || otaMeta.appVersion || '1.5');
+    const versionCode = Number(releaseMeta.versionCode) || 7;
+    const versionName = String(releaseMeta.versionName || otaMeta.appVersion || '1.6');
     const webVersion = String(otaMeta.webVersion || `${versionName}.0`);
 
     res.json({
@@ -171,13 +171,13 @@ router.get(
         apkSizeBytes,
         releaseNotesEn:
           releaseMeta.releaseNotesEn ||
-          'Fixed Android OTA login URL, added fast lazy loading, WebP assets, search debounce, payment idempotency, latency metrics & circuit breaker.',
+          'Voice alarms now speak your exact message after "reminder" (1 minute to 1 month+), save a clean Alarm Note, and wait until you finish speaking.',
         releaseNotesBn:
           releaseMeta.releaseNotesBn ||
-          'আপডেটের পর লগইন এরর ফিক্স করা হয়েছে, সাথে দ্রুত লোডিং (lazy load + WebP), সার্চ debounce, পেমেন্ট সেফটি ও স্পিড আপগ্রেড যোগ হয়েছে।',
+          'ভয়েস অ্যালার্মে "রিমাইন্ডার" বলার পর যে মেসেজ বলবেন, বাজার সময় ঠিক সেটাই মুখে বলবে (১ মিনিট থেকে ১ মাস+ সাপোর্ট), নোট হিসেবে লিখবে এবং কথা শেষ না হওয়া পর্যন্ত নিজে থেকে সাবমিট হবে না।',
         releaseNotesHi:
           releaseMeta.releaseNotesHi ||
-          'अपडेट के बाद लॉगिन समस्या ठीक की गई, साथ में फास्ट लोडिंग (lazy load + WebP), सर्च डिबाउंस, पेमेंट सेफ्टी और स्पीड अपग्रेड जोड़े गए हैं।',
+          'वॉइस अलार्म में "रिमाइंडर" बोलने के बाद जो संदेश बोलेंगे, बजने पर वही बोलकर सुनाएगा (1 मिनट से 1 महीने+ सपोर्ट), नोट में लिखेगा और बोलना खत्म किए बिना ऑटो-सेव नहीं होगा।',
         forceUpdate: Boolean(releaseMeta.forceUpdate),
       },
     });

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const BUILD_STAMP = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 12);
-const APP_NATIVE_VERSION_NAME = '1.5';
+const APP_NATIVE_VERSION_NAME = '1.6';
 const APP_WEB_VERSION = process.env.VITE_WEB_VERSION || `${APP_NATIVE_VERSION_NAME}.${BUILD_STAMP}`;
 
 function emitWebVersionPlugin(): Plugin {

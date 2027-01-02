@@ -25,19 +25,19 @@ type VoiceLangCode = 'bn-IN' | 'hi-IN' | 'en-IN';
 
 const VOICE_EXAMPLES: Record<VoiceLangCode, string[]> = {
   'bn-IN': [
-    'সকাল ৭টায় অ্যালার্ম দাও',
-    'Good morning বাংলায় ট্রান্সলেট করো',
-    'আজকে ৫০ টাকা খরচ হয়েছে চা কিনতে',
+    'এক মিনিট পর অ্যালার্ম দাও, রিমাইন্ডার ওষুধ খেতে হবে',
+    'এক মাস পর অ্যালার্ম দাও, রিমাইন্ডার বিদ্যুৎ বিল জমা দিতে হবে',
+    'সকাল ৭টায় অ্যালার্ম দাও, রিমাইন্ডার ডাক্তার দেখাতে যাব',
   ],
   'hi-IN': [
-    'सुबह 7 बजे अलार्म लगा दो',
-    'Good morning हिंदी में अनुवाद करो',
-    'आज 50 रुपये खर्च हुए चाय में',
+    '1 मिनट बाद अलार्म लगाओ, रिमाइंडर दवाई खानी है',
+    '1 महीने बाद अलार्म लगाओ, रिमाइंडर बिजली बिल भरना है',
+    'सुबह 7 बजे अलार्म लगा दो, रिमाइंडर डॉक्टर के पास जाना है',
   ],
   'en-IN': [
-    'Set alarm at 7 AM tomorrow',
-    'Translate Good morning to Bengali',
-    'Spent 50 on groceries today',
+    'Set alarm in 1 minute, reminder drink water',
+    'Set alarm in 1 month, reminder pay electricity bill',
+    'Set alarm at 7 AM tomorrow, reminder morning walk',
   ],
 };
 
@@ -83,7 +83,8 @@ export function QuickVoicePaFab() {
 
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'voice' | 'note'>('voice');
-  const [autoRun, setAutoRun] = useState(true);
+  // Default OFF so Digidoost NEVER cuts off or auto-saves before the user finishes speaking!
+  const [autoRun, setAutoRun] = useState(false);
   const [voiceReplyOn, setVoiceReplyOn] = useState(true);
   const [webSearchOn, setWebSearchOn] = useState(false);
   const [smartText, setSmartText] = useState('');
@@ -107,6 +108,19 @@ export function QuickVoicePaFab() {
       // ignore
     }
   }, [voiceLang]);
+
+  useEffect(() => {
+    const onOpenVoice = () => {
+      setSavedMsg(null);
+      setErrorMsg(null);
+      setChatReplyText(null);
+      setParsedActions([]);
+      setMode('voice');
+      setOpen(true);
+    };
+    window.addEventListener('dd-open-voice-pa', onOpenVoice);
+    return () => window.removeEventListener('dd-open-voice-pa', onOpenVoice);
+  }, []);
 
   const invalidateAll = () => {
     qc.invalidateQueries({ queryKey: ['notes'] });
@@ -391,6 +405,22 @@ export function QuickVoicePaFab() {
                     </div>
                   </div>
 
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-2.5 text-[11px] leading-relaxed text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-100">
+                    {voiceLang === 'bn-IN' ? (
+                      <>
+                        <strong>🗣️ বলার নিয়ম:</strong> সময় বলার পর <strong>"রিমাইন্ডার"</strong> বলে যা বলতে চান বলুন — অ্যালার্ম বাজার সময় ঠিক সেটাই মুখে বলে শোনাবে ও নোট হিসেবে লিখে রাখবে! কথা বলা শেষ করে <strong>Save / Send</strong> চাপুন।
+                      </>
+                    ) : voiceLang === 'hi-IN' ? (
+                      <>
+                        <strong>🗣️ बोलने का तरीका:</strong> समय बोलने के बाद <strong>"रिमाइंडर"</strong> बोलकर जो सुनना चाहते हैं बोलें — अलार्म बजने पर वही बोलकर सुनाएगा और नोट में भी लिख देगा! बोलना खत्म कर <strong>Save / Send</strong> दबाएँ।
+                      </>
+                    ) : (
+                      <>
+                        <strong>🗣️ How to speak:</strong> Say the time, then <strong>"reminder"</strong>, then your message — Digidoost speaks that message aloud when the alarm rings and saves a clean Note! Nothing submits until you tap <strong>Send</strong>.
+                      </>
+                    )}
+                  </div>
+
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
@@ -412,7 +442,7 @@ export function QuickVoicePaFab() {
                           : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300'
                       }`}
                     >
-                      Auto-Run {autoRun ? 'ON' : 'OFF'}
+                      Auto-Send {autoRun ? 'ON' : 'OFF (Safe)'}
                     </button>
                   </div>
 
@@ -458,7 +488,11 @@ export function QuickVoicePaFab() {
                         onClick={handleVoiceToggle}
                         className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white hover:bg-white/25"
                       >
-                        Tap to Stop &amp; Send
+                        {autoRun
+                          ? 'Tap to Stop & Send'
+                          : voiceLang === 'bn-IN'
+                          ? 'কথা শেষ? থামুন (তারপর Send চাপুন)'
+                          : 'Done Speaking (Review & Send)'}
                       </button>
                     )}
                   </div>
@@ -468,8 +502,11 @@ export function QuickVoicePaFab() {
                       <button
                         key={ex}
                         type="button"
-                        onClick={() => void executeVoiceCommand(ex)}
-                        className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        onClick={() => {
+                          setSmartText(ex);
+                          textareaRef.current?.focus();
+                        }}
+                        className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[10px] font-semibold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       >
                         {ex}
                       </button>

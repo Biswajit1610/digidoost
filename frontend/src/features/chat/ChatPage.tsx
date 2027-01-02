@@ -89,7 +89,7 @@ export function ChatPage() {
     }
     return i18n.language.startsWith('hi') ? 'hi-IN' : i18n.language.startsWith('en') ? 'en-IN' : 'bn-IN';
   });
-  const [voiceAutoSend, setVoiceAutoSend] = useState(true);
+  const [voiceAutoSend, setVoiceAutoSend] = useState(false);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
