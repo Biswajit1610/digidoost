@@ -44,7 +44,7 @@ export function requestMetricsMiddleware(req: Request, res: Response, next: Next
     if (isApi && req.path !== '/api/v1/health') {
       recordSample(durationMs, res.statusCode);
     }
-    if (durationMs >= SLOW_THRESHOLD_MS) {
+    if (durationMs >= SLOW_THRESHOLD_MS && !req.path.startsWith('/downloads/')) {
       logger.warn(
         { reqId, method: req.method, path: req.path, status: res.statusCode, durationMs: Number(durationMs.toFixed(1)) },
         'Slow API request detected'

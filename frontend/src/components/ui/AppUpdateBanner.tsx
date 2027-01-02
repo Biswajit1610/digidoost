@@ -108,7 +108,13 @@ export function AppUpdateBanner() {
   const lang = i18n.language.startsWith('bn') ? 'bn' : i18n.language.startsWith('hi') ? 'hi' : 'en';
 
   const [server, setServer] = useState<ServerAppVersionPayload | null>(null);
-  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const [dismissedKey, setDismissedKey] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('dd_update_dismissed');
+    } catch {
+      return null;
+    }
+  });
   const [progressEv, setProgressEv] = useState<NativeUpdateProgressEvent | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -120,12 +126,22 @@ export function AppUpdateBanner() {
   useEffect(() => {
     void checkUpdates();
     const timer = window.setInterval(() => void checkUpdates(), 30 * 60_000);
-    const detachResume = onNativeAppResume(() => void checkUpdates());
+    const detachResume = onNativeAppResume(() => {
+      void checkUpdates();
+      // If user returned from Android installer (e.g. cancelled or conflict), clear stale 'installing' lock
+      setProgressEv((prev) => (prev?.stage === 'installing' ? null : prev));
+      setBusy(false);
+    });
     const onVis = () => {
       if (document.visibilityState === 'visible') void checkUpdates();
     };
     const onManualCheck = () => {
       setDismissedKey(null);
+      try {
+        sessionStorage.removeItem('dd_update_dismissed');
+      } catch {
+        // ignore
+      }
       void checkUpdates();
     };
     document.addEventListener('visibilitychange', onVis);
@@ -150,7 +166,41 @@ export function AppUpdateBanner() {
   if (!server || evalRes.mode === 'none') return null;
 
   const dismissId = `${evalRes.mode}:${evalRes.targetVersion}`;
-  if (dismissedKey === dismissId && !server.forceUpdate && !busy && !progressEv) return null;
+  if (dismissedKey === dismissId && !server.forceUpdate && !busy) return null;
+
+  const nativeInfo = isNativeApp() ? getNativeAppVersion() : null;
+  const activeWebVer = nativeInfo?.activeWebVersion || CURRENT_WEB_VERSION;
+  const canAlsoRunOta =
+    evalRes.mode === 'apk_inplace' &&
+    Boolean(server.webBundleUrl) &&
+    Boolean(server.webVersion) &&
+    server.webVersion !== activeWebVer;
+
+  const handleDismiss = () => {
+    setDismissedKey(dismissId);
+    setProgressEv(null);
+    setBusy(false);
+    try {
+      sessionStorage.setItem('dd_update_dismissed', dismissId);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleOtaFallbackClick = () => {
+    if (!server.webBundleUrl) return;
+    setProgressEv(null);
+    setBusy(true);
+    const started = startNativeOtaUpdate(
+      toAbsoluteUrl(server.webBundleUrl),
+      server.webVersion,
+      server.webBundleSha256 || ''
+    );
+    if (!started) {
+      setBusy(false);
+      window.location.reload();
+    }
+  };
 
   const notes =
     lang === 'bn'
@@ -251,17 +301,24 @@ export function AppUpdateBanner() {
           <div className="min-w-0">
             <p className="font-extrabold text-slate-900 dark:text-white">{title}</p>
             {notes && <p className="mt-0.5 text-[11px] text-slate-700 dark:text-slate-300">{notes}</p>}
+            {evalRes.mode === 'apk_inplace' && (
+              <p className="mt-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                {lang === 'bn'
+                  ? 'টিপস: যদি "package conflicts" দেখায়, পুরোনো অ্যাপ একবার uninstall করে নতুন APK দিন — অথবা ডানপাশের Instant UI Update চাপুন।'
+                  : 'Tip: If Android says "package conflicts", uninstall the old debug APK once and install v1.6 — or tap Instant UI Update.'}
+              </p>
+            )}
             {evalRes.mode === 'apk_legacy_bridge' && (
               <p className="mt-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                 {lang === 'bn'
-                  ? 'টিপস: v1.4 একবার ইনস্টল করলে এরপর থেকে সব আপডেট অ্যাপের ভেতরেই অটোমেটিক হবে।'
-                  : 'Tip: Once v1.4 is installed, all future updates run right inside the app.'}
+                  ? 'টিপস: v1.6 একবার ইনস্টল করলে এরপর থেকে সব UI আপডেট অ্যাপের ভেতরেই অটোমেটিক হবে।'
+                  : 'Tip: Once v1.6 is installed, all UI updates run right inside the app.'}
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           <button
             type="button"
             disabled={busy}
@@ -271,12 +328,22 @@ export function AppUpdateBanner() {
             {busy ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
             {busy ? (lang === 'bn' ? 'আপডেট হচ্ছে...' : 'Updating...') : buttonLabel}
           </button>
-          {!server.forceUpdate && !busy && (
+          {canAlsoRunOta && !busy && (
             <button
               type="button"
-              onClick={() => setDismissedKey(dismissId)}
+              onClick={handleOtaFallbackClick}
+              className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-xl border border-emerald-500 bg-white px-2.5 text-[11px] font-bold text-emerald-700 shadow-sm hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-300"
+            >
+              <RefreshCw className="h-3 w-3" />
+              {lang === 'bn' ? 'Instant UI Update' : 'Instant UI Update'}
+            </button>
+          )}
+          {!server.forceUpdate && (
+            <button
+              type="button"
+              onClick={handleDismiss}
               aria-label="Dismiss update banner"
-              className="rounded-lg p-1 text-slate-500 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <X className="h-4 w-4" />
             </button>
