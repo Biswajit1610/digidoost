@@ -171,13 +171,13 @@ router.get(
         apkSizeBytes,
         releaseNotesEn:
           releaseMeta.releaseNotesEn ||
-          'Alarms now snap to exact :00 minute marks (1:25:24 + 1 min = 1:26:00), instant ringtone restored, and natural Bengali/Hindi/English "Reminder" triggers.',
+          'Alarms now ring on the exact minute with instant ringtone, and support natural Bengali, Hindi, and English Reminder phrases.',
         releaseNotesBn:
           releaseMeta.releaseNotesBn ||
-          '১ মিনিট বললে ঠিক পরের পূর্ণ মিনিটেই (১:২৫:২৪ → ১:২৬:০০) অ্যালার্ম বাজবে, তাৎক্ষণিক রিংটোন ফিরে এসেছে এবং বাংলা "মনে করিয়ে দিও" / হিন্দি "याद दिलाना" / ইংরেজি "Reminder" কাজ করছে।',
+          'অ্যালার্ম এখন ঠিক পূর্ণ মিনিটেই তাৎক্ষণিক রিংটোনসহ বাজবে এবং বাংলা "মনে করিয়ে দিও", হিন্দি "याद दिलाना" ও ইংরেজি "Reminder" সাপোর্ট করে।',
         releaseNotesHi:
           releaseMeta.releaseNotesHi ||
-          '1 मिनट बोलने पर ठीक पूरे मिनट (1:25:24 → 1:26:00) पर अलार्म बजेगा, तुरंत रिंगटोन चालू की गई है और "याद दिलाना" / "मने करिये दियो" / "Reminder" सभी काम करेंगे।',
+          'अलार्म अब ठीक पूरे मिनट पर तुरंत रिंगटोन के साथ बजेगा और हिंदी "याद दिलाना", बांग्ला "মনে করিয়ে দিও" व अंग्रेज़ी "Reminder" सपोर्ट करता है।',
         forceUpdate: Boolean(releaseMeta.forceUpdate),
       },
     });

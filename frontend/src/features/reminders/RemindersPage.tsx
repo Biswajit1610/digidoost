@@ -266,10 +266,10 @@ export function RemindersPage() {
             </p>
             <p className="text-[11px] text-slate-700 dark:text-slate-300">
               {lang === 'bn'
-                ? 'উদাহরণ: "এক মিনিট পর অ্যালার্ম দাও, মনে করিয়ে দিও ওষুধ খেতে হবে" (১:২৫:২৪-এ বললে ঠিক ১:২৬:০০-তেই বাজবে!) অথবা "এক মাস পর অ্যালার্ম দাও, মনে করিয়ে দিও বিদ্যুৎ বিল জমা দিতে হবে"। কথা শেষ করে Save / Send না চাপা পর্যন্ত অটো-আপডেট হবে না।'
+                ? 'সময় বলার পর "মনে করিয়ে দিও" বা "স্মরণ করিয়ে দাও" বলে আপনার মেসেজটি বলুন — ঠিক পূর্ণ মিনিটেই রিংটোন বেজে উঠে মেসেজটি শোনাবে ও নোট হিসেবে সেভ থাকবে। কথা শেষ করে Save / Send না চাপা পর্যন্ত অটো-আপডেট হবে না।'
                 : lang === 'hi'
-                ? 'उदाहरण: "1 मिनट बाद अलार्म लगाओ, याद दिलाना दवाई खानी है" (1:25:24 पर बोलने से ठीक 1:26:00 पर बजेगा!) या "1 महीने बाद अलार्म लगाओ, याद दिलाना बिजली बिल भरना है"। बोलना खत्म कर Send दबाने से पहले ऑटो-सेव नहीं होगा।'
-                : 'Examples: "Set alarm in 1 minute, Reminder take medicine" (said at 1:25:24 → rings at exact 1:26:00!) or "Set alarm in 1 month, Reminder pay electricity bill". Nothing auto-saves until you tap Send.'}
+                ? 'समय बोलने के बाद "याद दिलाना" बोलकर अपना संदेश कहें — ठीक पूरे मिनट पर रिंगटोन बजकर संदेश सुनाएगा और नोट में सहेज देगा। बोलना खत्म कर Send दबाने से पहले ऑटो-सेव नहीं होगा।'
+                : 'Say the time, then "Reminder", then your message — the alarm rings at the exact minute, speaks it aloud, and saves a clean note. Nothing auto-saves until you tap Send.'}
             </p>
           </div>
           <button

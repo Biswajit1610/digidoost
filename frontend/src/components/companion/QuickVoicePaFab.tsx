@@ -408,15 +408,15 @@ export function QuickVoicePaFab() {
                   <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-2.5 text-[11px] leading-relaxed text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-100">
                     {voiceLang === 'bn-IN' ? (
                       <>
-                        <strong>🗣️ বলার নিয়ম:</strong> সময় বলার পর <strong>"মনে করিয়ে দিও"</strong> (বা <strong>"স্মরণ করিয়ে দাও"</strong> / "রিমাইন্ডার") বলে যা শুনতে চান বলুন। ১:২৫:২৪-এ "এক মিনিট" বললে ঠিক <strong>১:২৬:০০</strong>-তেই রিংটোন বাজবে ও মেসেজটি বলে শোনাবে! কথা শেষ করে <strong>Send</strong> চাপুন।
+                        <strong>🗣️ বলার নিয়ম:</strong> সময় বলার পর <strong>"মনে করিয়ে দিও"</strong> (বা <strong>"স্মরণ করিয়ে দাও"</strong> / "রিমাইন্ডার") বলে যা শুনতে চান বলুন — ঠিক পূর্ণ মিনিটে রিংটোন বাজবে ও মেসেজটি বলে শোনাবে! কথা শেষ করে <strong>Send</strong> চাপুন।
                       </>
                     ) : voiceLang === 'hi-IN' ? (
                       <>
-                        <strong>🗣️ बोलने का तरीका:</strong> समय बोलने के बाद <strong>"याद दिलाना"</strong> (या "रिमाइंडर") बोलकर जो सुनना चाहते हैं बोलें। 1:25:24 पर "1 मिनट" बोलने से ठीक <strong>1:26:00</strong> पर रिंगटोन बजेगी और संदेश बोलकर सुनाएगा! बोलना खत्म कर <strong>Send</strong> दबाएँ।
+                        <strong>🗣️ बोलने का तरीका:</strong> समय बोलने के बाद <strong>"याद दिलाना"</strong> (या "रिमाइंडर") बोलकर जो सुनना चाहते हैं बोलें — ठीक पूरे मिनट पर रिंगटोन बजेगी और संदेश बोलकर सुनाएगा! बोलना खत्म कर <strong>Send</strong> दबाएँ।
                       </>
                     ) : (
                       <>
-                        <strong>🗣️ How to speak:</strong> Say the time, then <strong>"Reminder"</strong>, then your message. Saying "1 minute" at 1:25:24 rings at exact <strong>1:26:00</strong> with immediate ringtone + spoken message! Tap <strong>Send</strong> when done.
+                        <strong>🗣️ How to speak:</strong> Say the time, then <strong>"Reminder"</strong>, then your message — the alarm rings on the exact minute with immediate ringtone and speaks it aloud! Tap <strong>Send</strong> when done.
                       </>
                     )}
                   </div>
