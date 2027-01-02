@@ -151,8 +151,8 @@ router.get(
       apkSizeBytes = 0;
     }
 
-    const versionCode = Number(releaseMeta.versionCode) || 8;
-    const versionName = String(releaseMeta.versionName || otaMeta.appVersion || '1.7');
+    const versionCode = Number(releaseMeta.versionCode) || 9;
+    const versionName = String(releaseMeta.versionName || otaMeta.appVersion || '1.8');
     const webVersion = String(otaMeta.webVersion || `${versionName}.0`);
 
     res.json({
@@ -171,13 +171,13 @@ router.get(
         apkSizeBytes,
         releaseNotesEn:
           releaseMeta.releaseNotesEn ||
-          'Background Android alarms now ring the full looping alarm ringtone + vibration AND speak your reminder message aloud with a Stop Alarm button.',
+          'Restored the reliable v1.6 background voice reminder flow and added an isolated alarm ringtone so both sound and spoken reminder play together.',
         releaseNotesBn:
           releaseMeta.releaseNotesBn ||
-          'অ্যাপ বন্ধ বা ফোন লক থাকলেও এখন আসল অ্যালার্ম রিংটোন ও ভাইব্রেশনের সাথে আপনার বলা রিমাইন্ডার মেসেজটি মুখে বলবে এবং Stop Alarm বাটন থাকবে।',
+          'v1.6-এর নির্ভরযোগ্য ব্যাকগ্রাউন্ড ভয়েস রিমাইন্ডার সিস্টেমটি ফিরিয়ে এনে তার সাথে নিরাপদভাবে অ্যালার্ম রিংটোন যোগ করা হয়েছে, যাতে দুটো একসঙ্গে বাজে।',
         releaseNotesHi:
           releaseMeta.releaseNotesHi ||
-          'ऐप बंद या फोन लॉक रहने पर भी अब असली अलार्म रिंगटोन व वाइब्रेशन के साथ आपका संदेश बोलकर सुनाएगा और Stop Alarm बटन मिलेगा।',
+          'v1.6 का भरोसेमंद बैकग्राउंड वॉइस रिमाइंडर सिस्टम वापस लाकर उसके साथ सुरक्षित रूप से अलार्म रिंगटोन जोड़ा गया है, ताकि दोनों एक साथ बजें।',
         forceUpdate: Boolean(releaseMeta.forceUpdate),
       },
     });

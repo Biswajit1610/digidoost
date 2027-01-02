@@ -7,7 +7,7 @@ import { BrandLogo } from './BrandLogo';
 import { Modal } from './Primitives';
 
 export const ANDROID_APK_URL = 'https://digidoost.com/downloads/digidoost.apk';
-export const ANDROID_APK_VERSION = 'v1.7';
+export const ANDROID_APK_VERSION = 'v1.8';
 
 function detectPlatform() {
   if (typeof navigator === 'undefined') {

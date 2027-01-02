@@ -66,7 +66,7 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         isAppInForeground = true;
-        SpokenAlarmReceiver.stopActiveAlarm(this);
+        SpokenAlarmReceiver.stopRingtoneOnly();
         applySystemBarInsetsAndColors();
         if (pendingApkInstall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (getPackageManager().canRequestPackageInstalls()) {
