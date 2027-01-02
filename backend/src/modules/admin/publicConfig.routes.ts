@@ -151,8 +151,8 @@ router.get(
       apkSizeBytes = 0;
     }
 
-    const versionCode = Number(releaseMeta.versionCode) || 7;
-    const versionName = String(releaseMeta.versionName || otaMeta.appVersion || '1.6');
+    const versionCode = Number(releaseMeta.versionCode) || 8;
+    const versionName = String(releaseMeta.versionName || otaMeta.appVersion || '1.7');
     const webVersion = String(otaMeta.webVersion || `${versionName}.0`);
 
     res.json({
@@ -171,13 +171,13 @@ router.get(
         apkSizeBytes,
         releaseNotesEn:
           releaseMeta.releaseNotesEn ||
-          'Alarms now ring on the exact minute with instant ringtone, and support natural Bengali, Hindi, and English Reminder phrases.',
+          'Background Android alarms now ring the full looping alarm ringtone + vibration AND speak your reminder message aloud with a Stop Alarm button.',
         releaseNotesBn:
           releaseMeta.releaseNotesBn ||
-          'অ্যালার্ম এখন ঠিক পূর্ণ মিনিটেই তাৎক্ষণিক রিংটোনসহ বাজবে এবং বাংলা "মনে করিয়ে দিও", হিন্দি "याद दिलाना" ও ইংরেজি "Reminder" সাপোর্ট করে।',
+          'অ্যাপ বন্ধ বা ফোন লক থাকলেও এখন আসল অ্যালার্ম রিংটোন ও ভাইব্রেশনের সাথে আপনার বলা রিমাইন্ডার মেসেজটি মুখে বলবে এবং Stop Alarm বাটন থাকবে।',
         releaseNotesHi:
           releaseMeta.releaseNotesHi ||
-          'अलार्म अब ठीक पूरे मिनट पर तुरंत रिंगटोन के साथ बजेगा और हिंदी "याद दिलाना", बांग्ला "মনে করিয়ে দিও" व अंग्रेज़ी "Reminder" सपोर्ट करता है।',
+          'ऐप बंद या फोन लॉक रहने पर भी अब असली अलार्म रिंगटोन व वाइब्रेशन के साथ आपका संदेश बोलकर सुनाएगा और Stop Alarm बटन मिलेगा।',
         forceUpdate: Boolean(releaseMeta.forceUpdate),
       },
     });
