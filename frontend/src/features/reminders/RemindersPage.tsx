@@ -258,18 +258,18 @@ export function RemindersPage() {
               <Mic className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
               <span>
               {lang === 'bn'
-                ? 'রিমাইন্ডার বলার পর যা বলবেন, অ্যালার্ম বাজার সময় ঠিক সেটাই মুখে বলবে!'
+                ? '“মনে করিয়ে দিও” বলার পর যা বলবেন, ঠিক মিনিটে রিংটোন বাজবে ও সেটাই মুখে বলবে!'
                 : lang === 'hi'
-                ? 'रिमाइंडर बोलने के बाद जो बोलेंगे, अलार्म बजने पर वही बोलकर सुनाएगा!'
-                : 'Whatever you say after "reminder", Digidoost speaks aloud when the alarm rings!'}
+                ? '“याद दिलाना” बोलने के बाद जो बोलेंगे, ठीक मिनट पर रिंगटोन बजेगी और वही बोलेगा!'
+                : 'Whatever you say after "Reminder", rings at the exact minute and speaks aloud!'}
               </span>
             </p>
             <p className="text-[11px] text-slate-700 dark:text-slate-300">
               {lang === 'bn'
-                ? 'উদাহরণ: "এক মিনিট পর অ্যালার্ম দাও, রিমাইন্ডার ওষুধ খেতে হবে" অথবা "এক মাস পর অ্যালার্ম দাও, রিমাইন্ডার বিদ্যুৎ বিল জমা দিতে হবে"। আপনার বলা কথা Digidoost নিজেই নোট হিসেবে লিখে রাখবে এবং কথা বলা শেষ করে Save / Send চাপার আগে অটোমেটিক আপডেট হবে না।'
+                ? 'উদাহরণ: "এক মিনিট পর অ্যালার্ম দাও, মনে করিয়ে দিও ওষুধ খেতে হবে" (১:২৫:২৪-এ বললে ঠিক ১:২৬:০০-তেই বাজবে!) অথবা "এক মাস পর অ্যালার্ম দাও, মনে করিয়ে দিও বিদ্যুৎ বিল জমা দিতে হবে"। কথা শেষ করে Save / Send না চাপা পর্যন্ত অটো-আপডেট হবে না।'
                 : lang === 'hi'
-                ? 'उदाहरण: "1 मिनट बाद अलार्म लगाओ, रिमाइंडर दवाई खानी है" या "1 महीने बाद अलार्म लगाओ, रिमाइंडर बिल भरना है"। आपका संदेश Notes में भी लिख दिया जाएगा और बोलना खत्म करके Send दबाने से पहले ऑटो-सेव नहीं होगा।'
-                : 'Examples: "Set alarm in 1 minute, reminder take medicine" or "Set alarm in 1 month, reminder pay electricity bill". Digidoost writes it as a clean Note too and waits until you tap Send before saving.'}
+                ? 'उदाहरण: "1 मिनट बाद अलार्म लगाओ, याद दिलाना दवाई खानी है" (1:25:24 पर बोलने से ठीक 1:26:00 पर बजेगा!) या "1 महीने बाद अलार्म लगाओ, याद दिलाना बिजली बिल भरना है"। बोलना खत्म कर Send दबाने से पहले ऑटो-सेव नहीं होगा।'
+                : 'Examples: "Set alarm in 1 minute, Reminder take medicine" (said at 1:25:24 → rings at exact 1:26:00!) or "Set alarm in 1 month, Reminder pay electricity bill". Nothing auto-saves until you tap Send.'}
             </p>
           </div>
           <button

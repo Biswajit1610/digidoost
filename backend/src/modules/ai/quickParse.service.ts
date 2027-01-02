@@ -15,9 +15,12 @@ export interface QuickParsedActionResult {
   recordId?: string;
 }
 
+const VOICE_REMINDER_SPLIT_RX =
+  /(?:রিমাইন্ডার|রিমেইন্ডার|রিমান্ডার|মনে\s*করি(?:য়ে|য়ে)|মনে\s*করে\s*(?:দিও|দেবে|দাও)|স্মরণ|रिमाइंडर|रिमाईंडर|याद\s*दिला|\breminder\b)/i;
+
 function splitMultiClauseCommand(input: string): string[] {
-  // Never split across an explicit "time + alarm, রিমাইন্ডার <spoken message>" single-alarm sentence!
-  if (/(?:অ্যালার্ম|এলার্ম|अलार्म|\balarm\b)/i.test(input) && /(?:রিমাইন্ডার|রিমেইন্ডার|রিমান্ডার|रिमाइंडर|\breminder\b)/i.test(input)) {
+  // Never split across an explicit "time + alarm, মনে করিয়ে দিও / याद दिलाना / Reminder <spoken message>" single-alarm sentence!
+  if (/(?:অ্যালার্ম|এলার্ম|अलार्म|\balarm\b)/i.test(input) && VOICE_REMINDER_SPLIT_RX.test(input)) {
     return [input.trim()];
   }
   return input
@@ -40,10 +43,10 @@ export async function parseAndExecuteQuickCommand(params: {
   const actions: QuickParsedActionResult[] = [];
 
   for (const clause of clauses.length > 0 ? clauses : [params.text]) {
-    // 0. Explicit "alarm + রিমাইন্ডার <spoken message>" ALWAYS creates a spoken alarm + clean note first
+    // 0. Explicit "alarm + মনে করিয়ে দিও / याद दिलाना / Reminder <spoken message>" ALWAYS creates a spoken alarm + clean note first
     const hasExplicitVoiceReminderSplit =
       /(?:অ্যালার্ম|এলার্ম|अलार्म|\balarm\b)/i.test(clause) &&
-      /(?:রিমাইন্ডার|রিমেইন্ডার|রিমান্ডার|रिमाइंडर|\breminder\b)/i.test(clause);
+      VOICE_REMINDER_SPLIT_RX.test(clause);
     if (hasExplicitVoiceReminderSplit) {
       const remParsed = parseNaturalReminder(clause, tz);
       if (remParsed) {

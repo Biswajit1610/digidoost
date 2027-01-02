@@ -171,13 +171,13 @@ router.get(
         apkSizeBytes,
         releaseNotesEn:
           releaseMeta.releaseNotesEn ||
-          'Voice alarms now speak your exact message after "reminder" (1 minute to 1 month+), save a clean Alarm Note, and wait until you finish speaking.',
+          'Alarms now snap to exact :00 minute marks (1:25:24 + 1 min = 1:26:00), instant ringtone restored, and natural Bengali/Hindi/English "Reminder" triggers.',
         releaseNotesBn:
           releaseMeta.releaseNotesBn ||
-          'ভয়েস অ্যালার্মে "রিমাইন্ডার" বলার পর যে মেসেজ বলবেন, বাজার সময় ঠিক সেটাই মুখে বলবে (১ মিনিট থেকে ১ মাস+ সাপোর্ট), নোট হিসেবে লিখবে এবং কথা শেষ না হওয়া পর্যন্ত নিজে থেকে সাবমিট হবে না।',
+          '১ মিনিট বললে ঠিক পরের পূর্ণ মিনিটেই (১:২৫:২৪ → ১:২৬:০০) অ্যালার্ম বাজবে, তাৎক্ষণিক রিংটোন ফিরে এসেছে এবং বাংলা "মনে করিয়ে দিও" / হিন্দি "याद दिलाना" / ইংরেজি "Reminder" কাজ করছে।',
         releaseNotesHi:
           releaseMeta.releaseNotesHi ||
-          'वॉइस अलार्म में "रिमाइंडर" बोलने के बाद जो संदेश बोलेंगे, बजने पर वही बोलकर सुनाएगा (1 मिनट से 1 महीने+ सपोर्ट), नोट में लिखेगा और बोलना खत्म किए बिना ऑटो-सेव नहीं होगा।',
+          '1 मिनट बोलने पर ठीक पूरे मिनट (1:25:24 → 1:26:00) पर अलार्म बजेगा, तुरंत रिंगटोन चालू की गई है और "याद दिलाना" / "मने करिये दियो" / "Reminder" सभी काम करेंगे।',
         forceUpdate: Boolean(releaseMeta.forceUpdate),
       },
     });

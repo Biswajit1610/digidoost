@@ -303,35 +303,39 @@ export function resolveDateTimeFromText(originalText: string, timezone: string):
     relText.match(/\b(\d+)\s*(minute|minutes|min|mins|hour|hours|hr|hrs|day|days|week|weeks|month|months|year|years)\s*(?:later|from\s+now|after|hence)\b/i) ||
     relText.match(/\b(?:alarm|remind(?:er)?)\s+(?:for|at|after)?\s*(\d+)\s*(minute|minutes|min|mins|hour|hours|hr|hrs|day|days|week|weeks|month|months|year|years)\b/i);
 
+  // Snap all relative alarms cleanly to exact minute mark (:00 seconds, 000 ms)
+  // e.g. at 1:25:24, "1 minute" rings right when the clock hits 1:26:00 (not 1:26:24).
+  const snapMinute = (dt: DateTime) => dt.set({ second: 0, millisecond: 0 });
+
   if (inBnMatch) {
     const qty = Math.max(1, parseInt(inBnMatch[1], 10));
     const u = inBnMatch[2];
-    if (u.startsWith('মিনিট')) return nowLocal.plus({ minutes: qty });
-    if (u.startsWith('ঘ')) return nowLocal.plus({ hours: qty });
-    if (u.startsWith('দিন')) return nowLocal.plus({ days: qty });
-    if (u.startsWith('সপ্তাহ')) return nowLocal.plus({ weeks: qty });
-    if (u.startsWith('মাস')) return nowLocal.plus({ months: qty });
-    if (u.startsWith('বছর')) return nowLocal.plus({ years: qty });
+    if (u.startsWith('মিনিট')) return snapMinute(nowLocal.plus({ minutes: qty }));
+    if (u.startsWith('ঘ')) return snapMinute(nowLocal.plus({ hours: qty }));
+    if (u.startsWith('দিন')) return snapMinute(nowLocal.plus({ days: qty }));
+    if (u.startsWith('সপ্তাহ')) return snapMinute(nowLocal.plus({ weeks: qty }));
+    if (u.startsWith('মাস')) return snapMinute(nowLocal.plus({ months: qty }));
+    if (u.startsWith('বছর')) return snapMinute(nowLocal.plus({ years: qty }));
   }
   if (inHiMatch) {
     const qty = Math.max(1, parseInt(inHiMatch[1], 10));
     const u = inHiMatch[2];
-    if (u.startsWith('मिनट')) return nowLocal.plus({ minutes: qty });
-    if (u.startsWith('घं')) return nowLocal.plus({ hours: qty });
-    if (u.startsWith('दिन')) return nowLocal.plus({ days: qty });
-    if (u.startsWith('सप्ताह')) return nowLocal.plus({ weeks: qty });
-    if (u.startsWith('महीन')) return nowLocal.plus({ months: qty });
-    if (u.startsWith('साल') || u.startsWith('वर्ष')) return nowLocal.plus({ years: qty });
+    if (u.startsWith('मिनट')) return snapMinute(nowLocal.plus({ minutes: qty }));
+    if (u.startsWith('घं')) return snapMinute(nowLocal.plus({ hours: qty }));
+    if (u.startsWith('दिन')) return snapMinute(nowLocal.plus({ days: qty }));
+    if (u.startsWith('सप्ताह')) return snapMinute(nowLocal.plus({ weeks: qty }));
+    if (u.startsWith('महीन')) return snapMinute(nowLocal.plus({ months: qty }));
+    if (u.startsWith('साल') || u.startsWith('वर्ष')) return snapMinute(nowLocal.plus({ years: qty }));
   }
   if (inEnMatch) {
     const qty = Math.max(1, parseInt(inEnMatch[1], 10));
     const unit = inEnMatch[2].toLowerCase();
-    if (unit.startsWith('min')) return nowLocal.plus({ minutes: qty });
-    if (unit.startsWith('h')) return nowLocal.plus({ hours: qty });
-    if (unit.startsWith('d')) return nowLocal.plus({ days: qty });
-    if (unit.startsWith('w')) return nowLocal.plus({ weeks: qty });
-    if (unit.startsWith('mo')) return nowLocal.plus({ months: qty });
-    if (unit.startsWith('y')) return nowLocal.plus({ years: qty });
+    if (unit.startsWith('min')) return snapMinute(nowLocal.plus({ minutes: qty }));
+    if (unit.startsWith('h')) return snapMinute(nowLocal.plus({ hours: qty }));
+    if (unit.startsWith('d')) return snapMinute(nowLocal.plus({ days: qty }));
+    if (unit.startsWith('w')) return snapMinute(nowLocal.plus({ weeks: qty }));
+    if (unit.startsWith('mo')) return snapMinute(nowLocal.plus({ months: qty }));
+    if (unit.startsWith('y')) return snapMinute(nowLocal.plus({ years: qty }));
   }
 
   // 2. Absolute clock times ("সকাল ৬টা", "6:30 PM", "রাত ১১টা", "tomorrow 8 AM")
@@ -666,7 +670,7 @@ export function extractReminderSpokenMessage(originalText: string): {
   explicit: boolean;
 } {
   const triggerRx =
-    /(?:[,;।\-—:\s]+|^)(রিমাইন্ডার|রিমেইন্ডার|রিমান্ডার|রিমাইন্ড|रिमाइंडर|रिमाईंडर|reminder|remind\s+me(?:\s+(?:to|that|about))?)(?:[,;।\-—:\s]+(?:যে|বলবে|বলো|লিখো|कि|saying|that|to|about)?[,;।\-—:\s]*|[,;।\-—:\s]+)/i;
+    /(?:[,;।\-—:\s]+|^)(রিমাইন্ডার|রিমেইন্ডার|রিমান্ডার|রিমাইন্ড|মনে\s*করি(?:য়ে|য়ে)\s*(?:দিও|দেবে|দাও|দিন)?|মনে\s*করে\s*(?:দিও|দেবে|দাও|দিন)|মনে\s*রাখ(?:বে|বেন|বি)|স্মরণ\s*(?:করি(?:য়ে|য়ে)\s*(?:দিও|দেবে|দাও|দিন)?)?|रिमाइंडर|रिमाईंडर|याद\s*दिला(?:ना|ओ|दो|देना|इये|इए)?|याद\s*रख(?:ना|ो)|reminder|remind\s+me(?:\s+(?:to|that|about))?)(?:[,;।\-—:\s]+(?:যে|বলবে|বলো|লিখো|कि|saying|that|to|about)?[,;।\-—:\s]*|[,;।\-—:\s]+)/i;
 
   const match = triggerRx.exec(originalText);
   if (!match) {

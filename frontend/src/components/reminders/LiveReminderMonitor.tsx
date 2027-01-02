@@ -7,7 +7,6 @@ import { useAuth } from '../../app/AuthContext';
 import { buildSmsUrl, buildWhatsAppUrl } from '../../hooks/useMobileCapabilities';
 import { trackContactInteraction } from '../../utils/contactTracker';
 import {
-  playNotificationChime,
   startAlarmRingtoneLoop,
   stopAlarmRingtoneLoop,
   unlockAlarmAudio,
@@ -107,16 +106,18 @@ export function LiveReminderMonitor() {
     const messageToSpeak = (spokenMeta.spokenMessage || first?.title || '').trim();
     const spokenLine = `${t('alarm.spokenPrefix')} ${messageToSpeak}`.trim();
 
-    let ringDelayTimer: number | null = null;
-    let repeatDelayTimer: number | null = null;
+    let speakStartTimer: number | null = null;
     let repeatSpeakTimer: number | null = null;
     let cancelled = false;
+
+    // ALWAYS ring immediately at t = 0ms the instant the alarm hits the exact scheduled minute!
+    startAlarmRingtoneLoop();
 
     if (first && !announcedIdsRef.current.has(first.id)) {
       announcedIdsRef.current.add(first.id);
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       try {
-        if ('vibrate' in navigator) navigator.vibrate([320, 120, 320, 120, 420]);
+        if ('vibrate' in navigator) navigator.vibrate([350, 120, 350, 120, 450]);
       } catch {
         // ignore vibrate restriction
       }
@@ -138,30 +139,18 @@ export function LiveReminderMonitor() {
         }
       }
 
-      // Play a crisp chime, speak the reminder message CLEARLY without ringtone drowning it out,
-      // then start the ringtone loop 4s later and re-announce the message every 20s!
-      playNotificationChime();
-      speak(spokenLine);
-      ringDelayTimer = window.setTimeout(() => {
-        if (!cancelled) startAlarmRingtoneLoop();
-      }, 4000);
+      // Speak the reminder message aloud cleanly right alongside the live ringtone (never silencing the initial ring!)
+      speakStartTimer = window.setTimeout(() => {
+        if (!cancelled) speak(spokenLine);
+      }, 900);
       repeatSpeakTimer = window.setInterval(() => {
-        if (cancelled) return;
-        stopAlarmRingtoneLoop();
-        speak(spokenLine);
-        if (repeatDelayTimer !== null) window.clearTimeout(repeatDelayTimer);
-        repeatDelayTimer = window.setTimeout(() => {
-          if (!cancelled) startAlarmRingtoneLoop();
-        }, 4000);
-      }, 20_000);
-    } else {
-      startAlarmRingtoneLoop();
+        if (!cancelled) speak(spokenLine);
+      }, 18_000);
     }
 
     return () => {
       cancelled = true;
-      if (ringDelayTimer !== null) window.clearTimeout(ringDelayTimer);
-      if (repeatDelayTimer !== null) window.clearTimeout(repeatDelayTimer);
+      if (speakStartTimer !== null) window.clearTimeout(speakStartTimer);
       if (repeatSpeakTimer !== null) window.clearInterval(repeatSpeakTimer);
       stopAlarmRingtoneLoop();
     };

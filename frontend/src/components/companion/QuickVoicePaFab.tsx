@@ -25,19 +25,19 @@ type VoiceLangCode = 'bn-IN' | 'hi-IN' | 'en-IN';
 
 const VOICE_EXAMPLES: Record<VoiceLangCode, string[]> = {
   'bn-IN': [
-    'এক মিনিট পর অ্যালার্ম দাও, রিমাইন্ডার ওষুধ খেতে হবে',
-    'এক মাস পর অ্যালার্ম দাও, রিমাইন্ডার বিদ্যুৎ বিল জমা দিতে হবে',
-    'সকাল ৭টায় অ্যালার্ম দাও, রিমাইন্ডার ডাক্তার দেখাতে যাব',
+    'এক মিনিট পর অ্যালার্ম দাও, মনে করিয়ে দিও ওষুধ খেতে হবে',
+    'এক মাস পর অ্যালার্ম দাও, মনে করিয়ে দিও বিদ্যুৎ বিল জমা দিতে হবে',
+    'সকাল ৭টায় অ্যালার্ম দাও, স্মরণ করিয়ে দিও ডাক্তার দেখাতে যাব',
   ],
   'hi-IN': [
-    '1 मिनट बाद अलार्म लगाओ, रिमाइंडर दवाई खानी है',
-    '1 महीने बाद अलार्म लगाओ, रिमाइंडर बिजली बिल भरना है',
-    'सुबह 7 बजे अलार्म लगा दो, रिमाइंडर डॉक्टर के पास जाना है',
+    '1 मिनट बाद अलार्म लगाओ, याद दिलाना दवाई खानी है',
+    '1 महीने बाद अलार्म लगाओ, याद दिलाना बिजली बिल भरना है',
+    'सुबह 7 बजे अलार्म लगा दो, याद दिलाना डॉक्टर के पास जाना है',
   ],
   'en-IN': [
-    'Set alarm in 1 minute, reminder drink water',
-    'Set alarm in 1 month, reminder pay electricity bill',
-    'Set alarm at 7 AM tomorrow, reminder morning walk',
+    'Set alarm in 1 minute, Reminder drink water',
+    'Set alarm in 1 month, Reminder pay electricity bill',
+    'Set alarm at 7 AM tomorrow, Reminder morning walk',
   ],
 };
 
@@ -55,7 +55,7 @@ function shouldRouteToAssistant(text: string, webSearchOn: boolean): boolean {
   }
   // If clearly an alarm/expense/debt/medicine action, use fast multi-action parser
   const isActionCommand =
-    /(অ্যালার্ম|এলার্ম|রিমাইন্ডার|ওষুধ|টাকা|খরচ|পেয়েছি|পেয়েছি|ধার|পাওনা|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|কল\s*করো|এসএমএস|अलार्म|रिमाइंडर|दवा|दवाई|रुपये|खर्च|उधार|व्हाट्सएप|कॉल\s*करो|\balarm\b|\bremind\b|\bspent\b|\bpaid\b|\blent\b|\bborrowed\b|\bpill\b|\btablet\b|\bmedicine\b|\bwhatsapp\b)/i.test(
+    /(অ্যালার্ম|এলার্ম|রিমাইন্ডার|মনে\s*করি(?:য়ে|য়ে)|মনে\s*করে\s*(?:দিও|দেবে|দাও)|স্মরণ|ওষুধ|টাকা|খরচ|পেয়েছি|পেয়েছি|ধার|পাওনা|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|কল\s*করো|এসএমএস|अलार्म|रिमाइंडर|याद\s*दिला|दवा|दवाई|रुपये|खर्च|उधार|व्हाट्सएप|कॉल\s*करो|\balarm\b|\bremind\b|\bspent\b|\bpaid\b|\blent\b|\bborrowed\b|\bpill\b|\btablet\b|\bmedicine\b|\bwhatsapp\b)/i.test(
       t
     );
   if (!isActionCommand) return true;
@@ -408,15 +408,15 @@ export function QuickVoicePaFab() {
                   <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-2.5 text-[11px] leading-relaxed text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-100">
                     {voiceLang === 'bn-IN' ? (
                       <>
-                        <strong>🗣️ বলার নিয়ম:</strong> সময় বলার পর <strong>"রিমাইন্ডার"</strong> বলে যা বলতে চান বলুন — অ্যালার্ম বাজার সময় ঠিক সেটাই মুখে বলে শোনাবে ও নোট হিসেবে লিখে রাখবে! কথা বলা শেষ করে <strong>Save / Send</strong> চাপুন।
+                        <strong>🗣️ বলার নিয়ম:</strong> সময় বলার পর <strong>"মনে করিয়ে দিও"</strong> (বা <strong>"স্মরণ করিয়ে দাও"</strong> / "রিমাইন্ডার") বলে যা শুনতে চান বলুন। ১:২৫:২৪-এ "এক মিনিট" বললে ঠিক <strong>১:২৬:০০</strong>-তেই রিংটোন বাজবে ও মেসেজটি বলে শোনাবে! কথা শেষ করে <strong>Send</strong> চাপুন।
                       </>
                     ) : voiceLang === 'hi-IN' ? (
                       <>
-                        <strong>🗣️ बोलने का तरीका:</strong> समय बोलने के बाद <strong>"रिमाइंडर"</strong> बोलकर जो सुनना चाहते हैं बोलें — अलार्म बजने पर वही बोलकर सुनाएगा और नोट में भी लिख देगा! बोलना खत्म कर <strong>Save / Send</strong> दबाएँ।
+                        <strong>🗣️ बोलने का तरीका:</strong> समय बोलने के बाद <strong>"याद दिलाना"</strong> (या "रिमाइंडर") बोलकर जो सुनना चाहते हैं बोलें। 1:25:24 पर "1 मिनट" बोलने से ठीक <strong>1:26:00</strong> पर रिंगटोन बजेगी और संदेश बोलकर सुनाएगा! बोलना खत्म कर <strong>Send</strong> दबाएँ।
                       </>
                     ) : (
                       <>
-                        <strong>🗣️ How to speak:</strong> Say the time, then <strong>"reminder"</strong>, then your message — Digidoost speaks that message aloud when the alarm rings and saves a clean Note! Nothing submits until you tap <strong>Send</strong>.
+                        <strong>🗣️ How to speak:</strong> Say the time, then <strong>"Reminder"</strong>, then your message. Saying "1 minute" at 1:25:24 rings at exact <strong>1:26:00</strong> with immediate ringtone + spoken message! Tap <strong>Send</strong> when done.
                       </>
                     )}
                   </div>
