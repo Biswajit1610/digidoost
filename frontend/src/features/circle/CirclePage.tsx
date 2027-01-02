@@ -39,6 +39,7 @@ import { buildPhoneCallUrl, buildSmsUrl, buildWhatsAppUrl, useMobileCapabilities
 import { unlockAlarmAudio, useVoice } from '../../hooks/useVoice';
 import { trackContactInteraction } from '../../utils/contactTracker';
 import { formatDateTime, toLocalDateTimeInputValue } from '../../utils/format';
+import { chunkArray, dedupeBulkContacts, SanitizedBulkContact, stripVcfPhotos } from '../../utils/vcfUtils';
 import { NoteItem, WhatsappTemplateItem } from '../../types';
 
 interface CircleGroupRow {
@@ -153,8 +154,14 @@ export function CirclePage() {
   const [editingGroup, setEditingGroup] = useState<CircleGroupRow | null>(null);
   const [memberPickerGroup, setMemberPickerGroup] = useState<CircleGroupRow | null>(null);
   const [memberSearch, setMemberSearch] = useState('');
+  const [memberFilterTab, setMemberFilterTab] = useState<'ALL' | 'IN_GROUP' | 'NOT_IN_GROUP'>('ALL');
   const [pickedContactIds, setPickedContactIds] = useState<string[]>([]);
   const [phonebookModalOpen, setPhonebookModalOpen] = useState(false);
+  const [phonebookTargetGroup, setPhonebookTargetGroup] = useState<string>('FRIEND');
+  const [deviceContacts, setDeviceContacts] = useState<SanitizedBulkContact[]>([]);
+  const [deviceSelectedKeys, setDeviceSelectedKeys] = useState<string[]>([]);
+  const [deviceSearch, setDeviceSearch] = useState('');
+  const [phoneProgress, setPhoneProgress] = useState<string | null>(null);
   const [phoneImporting, setPhoneImporting] = useState(false);
 
   const [greetingTarget, setGreetingTarget] = useState<CircleContact | null>(null);
@@ -262,8 +269,20 @@ export function CirclePage() {
   const openMemberPickerFor = (grp: CircleGroupRow) => {
     setMemberPickerGroup(grp);
     setMemberSearch('');
+    setMemberFilterTab('ALL');
     setPickedContactIds(allContacts.filter((c) => c.circleGroup === grp.code).map((c) => c.id));
     setError(null);
+  };
+
+  const openPhonebookForGroup = (groupCode?: string) => {
+    const fallback = groupCode || (selectedGroup !== 'ALL' ? selectedGroup : 'FRIEND');
+    setPhonebookTargetGroup(fallback);
+    setDeviceContacts([]);
+    setDeviceSelectedKeys([]);
+    setDeviceSearch('');
+    setPhoneProgress(null);
+    setError(null);
+    setPhonebookModalOpen(true);
   };
 
   const openAddContactModal = () => {
@@ -423,21 +442,31 @@ export function CirclePage() {
 
   const assignMembersMutation = useMutation({
     mutationFn: async () => {
-      if (!memberPickerGroup) return { updatedCount: 0 };
+      if (!memberPickerGroup) return { addedCount: 0, removedCount: 0, totalInGroup: 0 };
       const res = await api.post(`/circle/groups/${memberPickerGroup.code}/members`, {
         contactIds: pickedContactIds,
         applyGroupFrequency: true,
+        syncMembers: true,
       });
-      return res.data.data as { updatedCount: number };
+      return res.data.data as {
+        addedCount?: number;
+        removedCount?: number;
+        updatedCount?: number;
+        totalInGroup?: number;
+      };
     },
     onSuccess: async (resData) => {
       const grpName = memberPickerGroup?.name || '';
-      const count = resData?.updatedCount ?? pickedContactIds.length;
+      const added = resData?.addedCount ?? resData?.updatedCount ?? 0;
+      const removed = resData?.removedCount ?? 0;
+      const total = resData?.totalInGroup ?? pickedContactIds.length;
       setMemberPickerGroup(null);
       setNotice(
         lang === 'bn'
-          ? `${count} জন কন্ট্যাক্ট "${grpName}" গ্রুপে যুক্ত হয়েছেন!`
-          : `${count} contact(s) added to "${grpName}"!`
+          ? `"${grpName}" আপডেট হয়েছে: +${added} যোগ হয়েছে, -${removed} Others-এ সরানো হয়েছে (মোট ${total} জন)।`
+          : lang === 'hi'
+          ? `"${grpName}" अपडेट हुआ: +${added} जोड़े गए, -${removed} Others में गए (कुल ${total})।`
+          : `Updated "${grpName}": +${added} added, -${removed} moved to Others (${total} total).`
       );
       await qc.refetchQueries({ queryKey: ['circle-crm'] });
     },
@@ -525,12 +554,16 @@ export function CirclePage() {
     },
   });
 
-  const handleBulkDeviceImport = async () => {
+  const deviceContactKey = (c: SanitizedBulkContact) => c.name.toLowerCase();
+
+  const handleLoadDeviceContacts = async () => {
     setError(null);
+    setPhoneProgress(null);
     setPhoneImporting(true);
     try {
       const picked = await caps.pickPhoneContacts(true);
-      if (picked.length === 0) {
+      const cleaned = dedupeBulkContacts(picked);
+      if (cleaned.length === 0) {
         setError(
           caps.supportsContactsPicker
             ? lang === 'bn'
@@ -542,22 +575,68 @@ export function CirclePage() {
         );
         return;
       }
-      const targetGrp = selectedGroup !== 'ALL' ? selectedGroup : 'FRIEND';
+      setDeviceContacts(cleaned);
+      setDeviceSelectedKeys([]);
+      setDeviceSearch('');
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setPhoneImporting(false);
+    }
+  };
+
+  const handleCommitDeviceContacts = async (mode: 'selected' | 'all') => {
+    const sourceList =
+      mode === 'all'
+        ? deviceContacts
+        : deviceContacts.filter((c) => deviceSelectedKeys.includes(deviceContactKey(c)));
+    if (sourceList.length === 0) {
+      setError(
+        lang === 'bn'
+          ? 'আগে যাদের যুক্ত করতে চান তাদের বাম পাশের টিক চিহ্ন (✓) দিন।'
+          : 'Please tick at least one contact first, or tap "Import All".'
+      );
+      return;
+    }
+
+    setError(null);
+    setPhoneImporting(true);
+    try {
+      const targetGrp = phonebookTargetGroup || 'FRIEND';
       const grp = groups.find((g) => g.code === targetGrp);
-      const res = await api.post('/circle/contacts/bulk', {
-        circleGroup: targetGrp,
-        items: picked.map((p) => ({ name: p.name, phone: p.phone, email: p.email || null })),
-      });
-      const count = res.data?.data?.importedCount ?? picked.length;
+      const chunks = chunkArray(sourceList, 200);
+      let importedTotal = 0;
+      let doneSoFar = 0;
+
+      for (const batch of chunks) {
+        setPhoneProgress(
+          lang === 'bn'
+            ? `ইমপোর্ট হচ্ছে ${doneSoFar} / ${sourceList.length}...`
+            : `Importing ${doneSoFar} / ${sourceList.length}...`
+        );
+        const res = await api.post('/circle/contacts/bulk', {
+          circleGroup: targetGrp,
+          overwriteGroup: true,
+          items: batch,
+        });
+        importedTotal += Number(res.data?.data?.importedCount ?? batch.length);
+        doneSoFar += batch.length;
+      }
+
+      setPhoneProgress(null);
+      setDeviceContacts([]);
+      setDeviceSelectedKeys([]);
       setPhonebookModalOpen(false);
+      setSelectedGroup(targetGrp);
       setNotice(
         lang === 'bn'
-          ? `${count}টি কন্ট্যাক্ট "${getGroupDisplayName(targetGrp, grp?.name)}" গ্রুপে যুক্ত হয়েছে!`
-          : `${count} contact(s) imported into ${getGroupDisplayName(targetGrp, grp?.name)}!`
+          ? `${importedTotal} জন কন্ট্যাক্ট "${getGroupDisplayName(targetGrp, grp?.name)}" গ্রুপে সেভ হয়েছে!`
+          : `${importedTotal} contact(s) saved into "${getGroupDisplayName(targetGrp, grp?.name)}"!`
       );
       await qc.refetchQueries({ queryKey: ['circle-crm'] });
       await invalidateCircleAndRelated();
     } catch (err) {
+      setPhoneProgress(null);
       setError(extractApiError(err));
     } finally {
       setPhoneImporting(false);
@@ -569,26 +648,32 @@ export function CirclePage() {
     e.target.value = '';
     if (!file) return;
     setError(null);
+    setPhoneProgress(lang === 'bn' ? '.vcf ফাইল প্রসেস হচ্ছে...' : 'Processing .vcf file...');
     setPhoneImporting(true);
     try {
-      const vcfContent = await file.text();
-      const targetGrp = selectedGroup !== 'ALL' ? selectedGroup : 'FRIEND';
+      const rawVcf = await file.text();
+      const vcfContent = stripVcfPhotos(rawVcf);
+      const targetGrp = phonebookTargetGroup || (selectedGroup !== 'ALL' ? selectedGroup : 'FRIEND');
       const grp = groups.find((g) => g.code === targetGrp);
       const res = await api.post('/debts/contacts/import-vcf', {
         vcfContent,
         circleGroup: targetGrp,
         contactFrequencyDays: grp?.defaultFrequencyDays || 15,
+        overwriteGroup: true,
       });
       const count = res.data?.data?.importedCount ?? 0;
+      setPhoneProgress(null);
       setPhonebookModalOpen(false);
+      setSelectedGroup(targetGrp);
       setNotice(
         lang === 'bn'
-          ? `.vcf থেকে ${count}টি কন্ট্যাক্ট সফলভাবে ইমপোর্ট হয়েছে!`
-          : `Imported ${count} contact(s) from .vcf file cleanly!`
+          ? `.vcf থেকে ${count}টি কন্ট্যাক্ট "${getGroupDisplayName(targetGrp, grp?.name)}" গ্রুপে ইমপোর্ট হয়েছে!`
+          : `Imported ${count} contact(s) from .vcf into "${getGroupDisplayName(targetGrp, grp?.name)}"!`
       );
       await qc.refetchQueries({ queryKey: ['circle-crm'] });
       await invalidateCircleAndRelated();
     } catch (err) {
+      setPhoneProgress(null);
       setError(extractApiError(err));
     } finally {
       setPhoneImporting(false);
@@ -633,16 +718,59 @@ export function CirclePage() {
 
   const activeGroupObj = selectedGroup !== 'ALL' ? groups.find((g) => g.code === selectedGroup) : null;
 
+  const filteredDeviceContacts = useMemo(() => {
+    const q = deviceSearch.trim().toLowerCase();
+    if (!q) return deviceContacts;
+    return deviceContacts.filter(
+      (c) => c.name.toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q)
+    );
+  }, [deviceContacts, deviceSearch]);
+
+  const toggleDeviceContact = (key: string) => {
+    setDeviceSelectedKeys((prev) =>
+      prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]
+    );
+  };
+
+  const initialInPickerGroupIds = useMemo(
+    () =>
+      memberPickerGroup
+        ? allContacts.filter((c) => c.circleGroup === memberPickerGroup.code).map((c) => c.id)
+        : [],
+    [allContacts, memberPickerGroup]
+  );
+
+  const pickerDiff = useMemo(() => {
+    const initSet = new Set(initialInPickerGroupIds);
+    const pickedSet = new Set(pickedContactIds);
+    let toAdd = 0;
+    let toRemove = 0;
+    pickedSet.forEach((id) => {
+      if (!initSet.has(id)) toAdd += 1;
+    });
+    if (memberPickerGroup && memberPickerGroup.code !== 'OTHERS') {
+      initSet.forEach((id) => {
+        if (!pickedSet.has(id)) toRemove += 1;
+      });
+    }
+    return { toAdd, toRemove };
+  }, [initialInPickerGroupIds, pickedContactIds, memberPickerGroup]);
+
   const filteredModalContacts = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();
-    if (!q) return allContacts;
-    return allContacts.filter(
-      (c) =>
+    const pickedSet = new Set(pickedContactIds);
+    return allContacts.filter((c) => {
+      const isSelected = pickedSet.has(c.id);
+      if (memberFilterTab === 'IN_GROUP' && !isSelected) return false;
+      if (memberFilterTab === 'NOT_IN_GROUP' && isSelected) return false;
+      if (!q) return true;
+      return (
         c.name.toLowerCase().includes(q) ||
         (c.phone || '').toLowerCase().includes(q) ||
         (c.groupName || c.circleGroup).toLowerCase().includes(q)
-    );
-  }, [allContacts, memberSearch]);
+      );
+    });
+  }, [allContacts, memberSearch, memberFilterTab, pickedContactIds]);
 
   const toggleContactCheck = (id: string) => {
     setPickedContactIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -682,10 +810,7 @@ export function CirclePage() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setError(null);
-              setPhonebookModalOpen(true);
-            }}
+            onClick={() => openPhonebookForGroup()}
             className="ui-btn-secondary h-10 text-xs"
           >
             <UserPlus className="h-4 w-4 text-teal-600 dark:text-teal-400" />
@@ -1175,35 +1300,155 @@ export function CirclePage() {
         )}
       </AppCard>
 
-      {/* Phonebook Import Modal (Works on Web, PWA, iOS & Android APK!) */}
+      {/* Phonebook Import Modal with Searchable Left-Checkbox Selector (Works on Web, PWA, iOS & Android APK!) */}
       <Modal
         open={phonebookModalOpen}
         onClose={() => setPhonebookModalOpen(false)}
         title={lang === 'bn' ? 'মোবাইল ফোনবুক ইমপোর্ট' : 'Import from Mobile Phonebook'}
       >
-        <div className="space-y-4 text-xs">
+        <div className="space-y-3.5 text-xs">
           {error && <div className="rounded-xl bg-rose-100 p-2.5 font-semibold text-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
-          <p className="leading-relaxed text-slate-600 dark:text-slate-300">
-            {lang === 'bn'
-              ? `ইমপোর্ট করা কন্ট্যাক্টগুলো "${selectedGroup === 'ALL' ? 'Friend' : getGroupDisplayName(selectedGroup, activeGroupObj?.name)}" গ্রুপে যুক্ত হবে।`
-              : `Imported contacts will be added into "${selectedGroup === 'ALL' ? 'Friend' : getGroupDisplayName(selectedGroup, activeGroupObj?.name)}".`}
-          </p>
+          {phoneProgress && (
+            <div className="rounded-xl bg-indigo-50 p-2.5 font-bold text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-200">
+              {phoneProgress}
+            </div>
+          )}
 
-          <button
-            type="button"
-            disabled={phoneImporting}
-            onClick={() => void handleBulkDeviceImport()}
-            className="ui-btn-primary h-11 w-full text-xs"
-          >
-            <UserPlus className="h-4 w-4" />
-            {phoneImporting
-              ? lang === 'bn'
-                ? 'ফোনবুক ইমপোর্ট হচ্ছে...'
-                : 'Importing Phonebook...'
-              : lang === 'bn'
-              ? 'ফোন থেকে কন্ট্যাক্টস ইমপোর্ট করুন'
-              : 'Pick from Phone Contacts'}
-          </button>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">
+              {lang === 'bn' ? 'কোন গ্রুপে সেভ হবে?' : 'Save Contacts Into Group'}
+            </label>
+            <select
+              value={phonebookTargetGroup}
+              onChange={(e) => setPhonebookTargetGroup(e.target.value)}
+              className="ui-select h-10 text-xs"
+            >
+              {groups.map((grp) => (
+                <option key={grp.code} value={grp.code}>
+                  {getGroupDisplayName(grp.code, grp.name)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {deviceContacts.length === 0 ? (
+            <button
+              type="button"
+              disabled={phoneImporting}
+              onClick={() => void handleLoadDeviceContacts()}
+              className="ui-btn-primary h-11 w-full text-xs"
+            >
+              <UserPlus className="h-4 w-4" />
+              {phoneImporting
+                ? lang === 'bn'
+                  ? 'ফোন থেকে কন্ট্যাক্ট লোড হচ্ছে...'
+                  : 'Loading Phone Contacts...'
+                : lang === 'bn'
+                ? 'ফোনের সব কন্ট্যাক্ট লোড করুন'
+                : 'Load All Phone Contacts'}
+            </button>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+                <span className="text-indigo-700 dark:text-indigo-300">
+                  {deviceContacts.length} {lang === 'bn' ? 'টি কন্ট্যাক্ট পাওয়া গেছে' : 'contacts found'} • {deviceSelectedKeys.length}{' '}
+                  {lang === 'bn' ? 'টি টিক করা' : 'ticked'}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDeviceSelectedKeys((prev) =>
+                        Array.from(new Set([...prev, ...filteredDeviceContacts.map(deviceContactKey)]))
+                      )
+                    }
+                    className="text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    {lang === 'bn' ? 'সব টিক দিন' : 'Select Matching'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeviceSelectedKeys([])}
+                    className="text-rose-600 hover:underline dark:text-rose-400"
+                  >
+                    {lang === 'bn' ? 'ক্লিয়ার' : 'Clear'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={deviceSearch}
+                  onChange={(e) => setDeviceSearch(e.target.value)}
+                  placeholder={lang === 'bn' ? 'নাম বা নম্বর খুঁজে টিক দিন...' : 'Search phonebook to tick...'}
+                  className="ui-input h-9 pl-8 text-xs"
+                />
+              </div>
+
+              <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
+                {filteredDeviceContacts.map((c) => {
+                  const key = deviceContactKey(c);
+                  const checked = deviceSelectedKeys.includes(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => toggleDeviceContact(key)}
+                      className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition ${
+                        checked
+                          ? 'border-indigo-500 bg-indigo-50/80 dark:border-indigo-400 dark:bg-indigo-950/60'
+                          : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                          checked
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800'
+                        }`}
+                      >
+                        {checked && <Check className="h-3.5 w-3.5" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-bold text-slate-900 dark:text-white">{c.name}</p>
+                        <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                          {c.phone || 'No number'}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+                {filteredDeviceContacts.length === 0 && (
+                  <p className="py-5 text-center text-xs text-slate-500">No matching contacts.</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={phoneImporting || deviceSelectedKeys.length === 0}
+                  onClick={() => void handleCommitDeviceContacts('selected')}
+                  className="ui-btn-primary h-10 text-xs"
+                >
+                  {lang === 'bn'
+                    ? `টিক করা (${deviceSelectedKeys.length}) সেভ করুন`
+                    : `Save Selected (${deviceSelectedKeys.length})`}
+                </button>
+                <button
+                  type="button"
+                  disabled={phoneImporting}
+                  onClick={() => void handleCommitDeviceContacts('all')}
+                  className="ui-btn-secondary h-10 text-xs"
+                >
+                  {lang === 'bn'
+                    ? `সবগুলো ইমপোর্ট (${deviceContacts.length})`
+                    : `Import All (${deviceContacts.length})`}
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="relative flex items-center py-1 text-[11px] font-bold uppercase text-slate-400">
             <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
@@ -1218,13 +1463,13 @@ export function CirclePage() {
           </label>
           <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
             {lang === 'bn'
-              ? 'টিপস: ফোনের Contacts অ্যাপ বা Google Contacts থেকে Export (.vcf) করে এখানে দিলে সব নম্বর ১ সেকেন্ডে চলে আসবে।'
-              : 'Tip: Export contacts as .vcf from Google Contacts or Phone Contacts and upload here — works everywhere!'}
+              ? 'টিপস: ফোনের সব নম্বর নামসহ/নাম ছাড়াই নিরাপদে লোড হবে; টিক চিহ্ন (✓) দেওয়া মানুষরাই সরাসরি সিলেক্ট করা গ্রুপে যুক্ত হবেন।'
+              : 'Tip: Contacts without display names are kept safely using their phone number — tick (✓) exactly who goes into the chosen group.'}
           </p>
         </div>
       </Modal>
 
-      {/* WhatsApp-Style Multi-Select Group Member Picker Modal */}
+      {/* WhatsApp-Style Multi-Select Group Member Picker Modal (LEFT Checkboxes + True Add/Remove Sync) */}
       <Modal
         open={Boolean(memberPickerGroup)}
         onClose={() => setMemberPickerGroup(null)}
@@ -1237,21 +1482,77 @@ export function CirclePage() {
         }
       >
         <div className="space-y-3 text-xs">
-          {error && <div className="rounded-xl bg-rose-100 p-2.5 text-rose-800">{error}</div>}
+          {error && <div className="rounded-xl bg-rose-100 p-2.5 text-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-[11px] text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">
+            <span>
+              {memberPickerGroup?.code === 'OTHERS'
+                ? lang === 'bn'
+                  ? 'টিক (✓) দেওয়া কন্ট্যাক্টগুলো Others-এ যুক্ত হবে। Others থেকে সরাতে Family/Friend-এ গিয়ে টিক দিন।'
+                  : 'Ticked contacts move into Others. To move someone out, tick them inside Family / Friend / Business.'
+                : lang === 'bn'
+                ? `✓ টিক থাকলে "${memberPickerGroup?.name}"-এ থাকবে • টিক তুলে দিলে Others-এ সরে যাবে।`
+                : `✓ Ticked = IN "${memberPickerGroup?.name}" • Unticked from this group = moved to Others (other groups untouched).`}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const targetCode = memberPickerGroup?.code || 'FRIEND';
+                setMemberPickerGroup(null);
+                openPhonebookForGroup(targetCode);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-indigo-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-indigo-700"
+            >
+              <UserPlus className="h-3 w-3" /> {lang === 'bn' ? 'ফোনবুক আনুন' : 'Load Phonebook'}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-1">
+            {[
+              { id: 'ALL', label: `${lang === 'bn' ? 'সব' : 'All'} (${allContacts.length})` },
+              {
+                id: 'IN_GROUP',
+                label: `${lang === 'bn' ? 'টিক করা' : 'In Group'} (${pickedContactIds.length})`,
+              },
+              {
+                id: 'NOT_IN_GROUP',
+                label: `${lang === 'bn' ? 'বাকি' : 'Not in Group'} (${Math.max(0, allContacts.length - pickedContactIds.length)})`,
+              },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setMemberFilterTab(tab.id as typeof memberFilterTab)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  memberFilterTab === tab.id
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={memberSearch}
               onChange={(e) => setMemberSearch(e.target.value)}
-              placeholder={lang === 'bn' ? 'নাম লিখে সার্চ করে টিক দিন...' : 'Search name to tick contacts...'}
+              placeholder={lang === 'bn' ? 'নাম বা নম্বর লিখে সার্চ করে টিক দিন...' : 'Search name or phone to tick contacts...'}
               className="ui-input h-9 pl-8 text-xs"
             />
           </div>
 
           <div className="flex items-center justify-between text-[11px] font-bold">
             <span className="text-indigo-700 dark:text-indigo-300">
-              {pickedContactIds.length} {lang === 'bn' ? 'জন সিলেক্ট করা হয়েছে' : 'selected'}
+              {pickedContactIds.length} {lang === 'bn' ? 'জন টিক করা' : 'ticked'}
+              {(pickerDiff.toAdd > 0 || pickerDiff.toRemove > 0) && (
+                <span className="ml-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                  (+{pickerDiff.toAdd} / -{pickerDiff.toRemove})
+                </span>
+              )}
             </span>
             <div className="flex gap-2">
               <button
@@ -1270,7 +1571,7 @@ export function CirclePage() {
                 onClick={() => setPickedContactIds([])}
                 className="text-rose-600 hover:underline dark:text-rose-400"
               >
-                {lang === 'bn' ? 'ক্লিয়ার' : 'Clear'}
+                {lang === 'bn' ? 'সব তুলুন' : 'Clear'}
               </button>
             </div>
           </div>
@@ -1283,27 +1584,30 @@ export function CirclePage() {
                   key={c.id}
                   type="button"
                   onClick={() => toggleContactCheck(c.id)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${
+                  className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition ${
                     checked
-                      ? 'border-indigo-500 bg-indigo-50/70 dark:border-indigo-400 dark:bg-indigo-950/50'
+                      ? 'border-indigo-500 bg-indigo-50/80 dark:border-indigo-400 dark:bg-indigo-950/60'
                       : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'
                   }`}
                 >
-                  <div className="min-w-0">
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                      checked
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800'
+                    }`}
+                  >
+                    {checked && <Check className="h-3.5 w-3.5" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
                     <p className="truncate font-bold text-slate-900 dark:text-white">{c.name}</p>
                     <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
                       {c.phone || 'No number'} • {getGroupDisplayName(c.circleGroup, c.groupName)}
                     </p>
                   </div>
-                  <span
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
-                      checked
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
-                        : 'border-slate-300 dark:border-slate-600'
-                    }`}
-                  >
-                    {checked && <Check className="h-3.5 w-3.5" />}
-                  </span>
+                  <Badge variant={checked ? 'emerald' : 'neutral'}>
+                    {checked ? (lang === 'bn' ? 'গ্রুপে ✓' : 'IN ✓') : lang === 'bn' ? 'নেই' : 'OUT'}
+                  </Badge>
                 </button>
               );
             })}
@@ -1321,8 +1625,8 @@ export function CirclePage() {
             {assignMembersMutation.isPending
               ? t('common.saving')
               : lang === 'bn'
-              ? `সেভ করুন (${pickedContactIds.length})`
-              : `Save to Group (${pickedContactIds.length})`}
+              ? `সেভ করুন (${pickedContactIds.length} জন গ্রুপে)`
+              : `Save Group (${pickedContactIds.length} Selected)`}
           </button>
         </div>
       </Modal>

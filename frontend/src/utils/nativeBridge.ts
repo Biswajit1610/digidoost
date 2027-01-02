@@ -353,14 +353,33 @@ export async function nativePickContacts(): Promise<Array<{ name: string; phone:
       emails: true,
     },
   });
-  return (res.contacts || [])
-    .map((c) => ({
-      name: c.name?.display || [c.name?.given, c.name?.family].filter(Boolean).join(' ').trim() || '',
-      phone: c.phones?.[0]?.number || '',
-      email: c.emails?.[0]?.address || '',
-    }))
-    .filter((c) => c.name || c.phone)
-    .slice(0, 500);
+  const byName = new Map<string, { name: string; phone: string; email: string }>();
+  for (const c of res.contacts || []) {
+    const rawPhone = c.phones?.find((p) => p?.number?.trim())?.number || '';
+    const cleanedPhone = rawPhone.replace(/[^\d+\s()-]/g, '').trim();
+    const phone =
+      cleanedPhone.length <= 32 ? cleanedPhone : cleanedPhone.replace(/[^\d+]/g, '').slice(0, 32);
+    const rawName = (
+      c.name?.display ||
+      [c.name?.given, c.name?.family].filter(Boolean).join(' ')
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    const name = (rawName || phone).slice(0, 120);
+    if (!name) continue;
+    const rawEmail = (c.emails?.[0]?.address || '').trim();
+    const email = rawEmail.includes('@') && rawEmail.length <= 255 ? rawEmail : '';
+    const key = name.toLowerCase();
+    const prev = byName.get(key);
+    if (!prev || (!prev.phone && phone)) {
+      byName.set(key, {
+        name,
+        phone: phone || prev?.phone || '',
+        email: email || prev?.email || '',
+      });
+    }
+  }
+  return Array.from(byName.values()).slice(0, 5000);
 }
 
 export async function nativeCapturePhotoDataUrl(): Promise<string | null> {
@@ -377,35 +396,103 @@ export async function nativeCapturePhotoDataUrl(): Promise<string | null> {
   return photo.dataUrl || null;
 }
 
-export function getNativeBatteryUnrestricted(): boolean | null {
+export interface NativeAppVersionInfo {
+  versionCode: number;
+  versionName: string;
+  activeWebVersion: string;
+  hasOtaBridge: boolean;
+}
+
+export interface NativeUpdateProgressEvent {
+  kind: 'ota' | 'apk';
+  stage: 'downloading' | 'verifying' | 'extracting' | 'ready' | 'installing' | 'permission_needed' | 'error';
+  progress: number;
+  message?: string;
+}
+
+interface DigidoostNativeWindowBridge {
+  isIgnoringBatteryOptimizations?: () => boolean;
+  openBatterySettings?: () => void;
+  getAppVersionJson?: () => string;
+  applyWebOtaUpdate?: (zipUrl: string, targetWebVersion: string, expectedSha256: string) => void;
+  downloadAndInstallApk?: (apkUrl: string, versionName: string) => void;
+}
+
+function getNativeBridge(): DigidoostNativeWindowBridge | null {
   if (!isNativeApp() || getNativePlatform() !== 'android') return null;
   try {
-    const bridge = (window as Window & {
-      DigidoostNative?: { isIgnoringBatteryOptimizations?: () => boolean };
-    }).DigidoostNative;
-    if (bridge?.isIgnoringBatteryOptimizations) {
-      return Boolean(bridge.isIgnoringBatteryOptimizations());
-    }
+    return (window as Window & { DigidoostNative?: DigidoostNativeWindowBridge }).DigidoostNative || null;
   } catch {
-    // ignore bridge check failure
+    return null;
   }
-  return null;
+}
+
+export function getNativeBatteryUnrestricted(): boolean | null {
+  const bridge = getNativeBridge();
+  if (!bridge?.isIgnoringBatteryOptimizations) return null;
+  try {
+    return Boolean(bridge.isIgnoringBatteryOptimizations());
+  } catch {
+    return null;
+  }
 }
 
 export function openNativeBatterySettings(): boolean {
-  if (!isNativeApp() || getNativePlatform() !== 'android') return false;
+  const bridge = getNativeBridge();
+  if (!bridge?.openBatterySettings) return false;
   try {
-    const bridge = (window as Window & {
-      DigidoostNative?: { openBatterySettings?: () => void };
-    }).DigidoostNative;
-    if (bridge?.openBatterySettings) {
-      bridge.openBatterySettings();
-      return true;
-    }
+    bridge.openBatterySettings();
+    return true;
   } catch {
-    // ignore
+    return false;
   }
-  return false;
+}
+
+export function getNativeAppVersion(): NativeAppVersionInfo | null {
+  const bridge = getNativeBridge();
+  if (!bridge?.getAppVersionJson) return null;
+  try {
+    const parsed = JSON.parse(bridge.getAppVersionJson()) as Partial<NativeAppVersionInfo>;
+    return {
+      versionCode: Number(parsed.versionCode) || 0,
+      versionName: String(parsed.versionName || ''),
+      activeWebVersion: String(parsed.activeWebVersion || ''),
+      hasOtaBridge: Boolean(parsed.hasOtaBridge),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function startNativeOtaUpdate(zipUrl: string, targetWebVersion: string, expectedSha256 = ''): boolean {
+  const bridge = getNativeBridge();
+  if (!bridge?.applyWebOtaUpdate) return false;
+  try {
+    bridge.applyWebOtaUpdate(zipUrl, targetWebVersion, expectedSha256);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function startNativeApkUpdate(apkUrl: string, versionName: string): boolean {
+  const bridge = getNativeBridge();
+  if (!bridge?.downloadAndInstallApk) return false;
+  try {
+    bridge.downloadAndInstallApk(apkUrl, versionName);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function onNativeUpdateProgress(handler: (ev: NativeUpdateProgressEvent) => void): () => void {
+  const listener = (e: Event) => {
+    const detail = (e as CustomEvent<NativeUpdateProgressEvent>).detail;
+    if (detail && detail.stage) handler(detail);
+  };
+  window.addEventListener('dd-update-progress', listener);
+  return () => window.removeEventListener('dd-update-progress', listener);
 }
 
 export function bindNativeBackButton(): void {

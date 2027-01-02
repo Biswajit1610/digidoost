@@ -96,6 +96,20 @@ api.interceptors.response.use(
 );
 
 export function extractApiError(err: unknown): string {
-  const axErr = err as AxiosError<{ error?: { message?: string } }>;
-  return axErr.response?.data?.error?.message || axErr.message || 'Something went wrong. Please try again.';
+  const axErr = err as AxiosError<{
+    error?: {
+      message?: string;
+      details?: Array<{ path?: string; message?: string }>;
+    };
+  }>;
+  const baseMsg = axErr.response?.data?.error?.message || axErr.message || 'Something went wrong. Please try again.';
+  const details = axErr.response?.data?.error?.details;
+  if (Array.isArray(details) && details.length > 0) {
+    const summary = details
+      .slice(0, 2)
+      .map((d) => (d.path ? `${d.path}: ${d.message || 'invalid'}` : d.message || 'invalid'))
+      .join('; ');
+    return `${baseMsg} (${summary})`;
+  }
+  return baseMsg;
 }

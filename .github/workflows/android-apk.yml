@@ -65,14 +65,32 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK
+      - name: Build Android APK (Signed Release if Keystore Secret configured, else Debug)
         working-directory: frontend/android
-        run: ./gradlew assembleDebug --no-daemon
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Persistent keystore secret detected — building signed Release APK for seamless in-place updates."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/digidoost-release.jks
+            export ANDROID_KEYSTORE_PATH=/tmp/digidoost-release.jks
+            ./gradlew assembleRelease --no-daemon
+            echo "APK_PATH=android/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+          else
+            echo "No keystore secret set — building Debug APK (v1.4+ still supports instant OTA web updates without reinstalling!)."
+            ./gradlew assembleDebug --no-daemon
+            echo "APK_PATH=android/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+          fi
 
       - name: Rename and stage APK
+        shell: bash
         run: |
           mkdir -p build-artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk build-artifacts/digidoost-android.apk
+          cp "$APK_PATH" build-artifacts/digidoost-android.apk
           ls -lh build-artifacts/digidoost-android.apk
 
       - name: Upload downloadable APK artifact

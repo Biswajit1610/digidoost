@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../config/prisma';
@@ -97,6 +99,88 @@ router.post(
   asyncHandler(async (req, res) => {
     const result = await validateCouponForPlan(req.body.code, req.body.planCode);
     res.json({ success: true, data: result });
+  })
+);
+
+router.get(
+  '/app-version',
+  asyncHandler(async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+
+    const otaMetaPath = path.resolve(process.cwd(), 'ota', 'web-bundle.json');
+    const releaseMetaPath = path.resolve(process.cwd(), 'uploads', 'app-release.json');
+    const apkPath = path.resolve(process.cwd(), 'uploads', 'digidoost.apk');
+
+    let otaMeta: {
+      webVersion?: string;
+      builtAt?: string;
+      appVersion?: string;
+      sha256?: string;
+      sizeBytes?: number;
+    } = {};
+    try {
+      if (fs.existsSync(otaMetaPath)) {
+        otaMeta = JSON.parse(fs.readFileSync(otaMetaPath, 'utf8'));
+      }
+    } catch {
+      otaMeta = {};
+    }
+
+    let releaseMeta: {
+      versionCode?: number;
+      versionName?: string;
+      releaseNotesEn?: string;
+      releaseNotesBn?: string;
+      releaseNotesHi?: string;
+      forceUpdate?: boolean;
+    } = {};
+    try {
+      if (fs.existsSync(releaseMetaPath)) {
+        releaseMeta = JSON.parse(fs.readFileSync(releaseMetaPath, 'utf8'));
+      }
+    } catch {
+      releaseMeta = {};
+    }
+
+    let apkSizeBytes = 0;
+    try {
+      if (fs.existsSync(apkPath)) {
+        apkSizeBytes = fs.statSync(apkPath).size;
+      }
+    } catch {
+      apkSizeBytes = 0;
+    }
+
+    const versionCode = Number(releaseMeta.versionCode) || 5;
+    const versionName = String(releaseMeta.versionName || otaMeta.appVersion || '1.4');
+    const webVersion = String(otaMeta.webVersion || `${versionName}.0`);
+
+    res.json({
+      success: true,
+      data: {
+        versionCode,
+        versionName,
+        webVersion,
+        builtAt: otaMeta.builtAt || null,
+        webBundleUrl: fs.existsSync(path.resolve(process.cwd(), 'ota', 'web-bundle.zip'))
+          ? '/downloads/web-bundle.zip'
+          : null,
+        webBundleSha256: otaMeta.sha256 || '',
+        webBundleSizeBytes: Number(otaMeta.sizeBytes) || 0,
+        apkUrl: '/downloads/digidoost.apk',
+        apkSizeBytes,
+        releaseNotesEn:
+          releaseMeta.releaseNotesEn ||
+          'Fixed phonebook import validation, accurate Family/Friend group checkboxes, and in-app auto-updates.',
+        releaseNotesBn:
+          releaseMeta.releaseNotesBn ||
+          'ফোনবুক ইমপোর্ট এরর ফিক্স, সঠিক Family/Friend সিলেকশন এবং অ্যাপের ভেতরেই অটো-আপডেট যুক্ত হয়েছে।',
+        releaseNotesHi:
+          releaseMeta.releaseNotesHi ||
+          'फोनबुक इम्पोर्ट फिक्स, सही Family/Friend ग्रुप सिलेक्शन और ऐप के अंदर ऑटो-अपडेट जोड़ा गया है।',
+        forceUpdate: Boolean(releaseMeta.forceUpdate),
+      },
+    });
   })
 );
 

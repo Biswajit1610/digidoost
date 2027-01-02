@@ -7,7 +7,10 @@ RUN npm ci
 COPY frontend/ ./
 ARG VITE_API_BASE_URL=/api/v1
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
-RUN npm run build
+RUN apk add --no-cache zip && npm run build \
+  && cd /app/frontend/dist \
+  && zip -qr /app/web-bundle.zip . \
+  && node -e "const fs=require('fs'),crypto=require('crypto');const buf=fs.readFileSync('/app/web-bundle.zip');const sha=crypto.createHash('sha256').update(buf).digest('hex');let v={webVersion:'1.4.0',appVersion:'1.4',builtAt:new Date().toISOString()};try{v=JSON.parse(fs.readFileSync('/app/frontend/dist/web-version.json','utf8'));}catch{}fs.writeFileSync('/app/web-bundle.json',JSON.stringify({webVersion:v.webVersion,appVersion:v.appVersion||'1.4',builtAt:v.builtAt,sha256:sha,sizeBytes:buf.length},null,2));"
 
 FROM node:22-alpine AS admin-builder
 WORKDIR /app/admin-panel
@@ -36,9 +39,11 @@ COPY --from=backend-builder /app/backend/node_modules ./node_modules
 COPY --from=backend-builder /app/backend/prisma ./prisma
 COPY --from=backend-builder /app/backend/dist ./dist
 COPY --from=viewer-builder /app/frontend/dist /app/frontend/dist
+COPY --from=viewer-builder /app/web-bundle.zip /app/backend/ota/web-bundle.zip
+COPY --from=viewer-builder /app/web-bundle.json /app/backend/ota/web-bundle.json
 COPY --from=admin-builder /app/admin-panel/dist /app/admin-panel/dist
 
-RUN mkdir -p /app/backend/uploads && chown -R node:node /app
+RUN mkdir -p /app/backend/uploads /app/backend/ota && chown -R node:node /app
 USER node
 
 EXPOSE 4000

@@ -216,11 +216,15 @@ export function useMobileCapabilities() {
         const results = await nav.contacts.select(['name', 'tel', 'email'], { multiple });
         return (results || [])
           .filter((c) => c.name?.[0] || c.tel?.[0])
-          .map((c) => ({
-            name: c.name?.[0] || 'Contact',
-            phone: c.tel?.[0] || '',
-            email: c.email?.[0] || '',
-          }));
+          .map((c) => {
+            const phone = (c.tel?.[0] || '').trim();
+            const rawName = (c.name?.[0] || '').trim();
+            return {
+              name: rawName || phone || 'Contact',
+              phone,
+              email: (c.email?.[0] || '').trim(),
+            };
+          });
       } catch {
         return [];
       }

@@ -78,7 +78,7 @@ export function createApp() {
     })
   );
 
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '10mb' }));
   app.use(cookieParser());
   app.use('/api', generalApiLimiter);
 
@@ -140,6 +140,21 @@ export function createApp() {
     res.setHeader('Content-Disposition', 'attachment; filename="Digidoost.apk"');
     res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(apkPath);
+  });
+
+  // Live OTA web bundle for Capacitor Android v1.4+ in-app auto-updates (no uninstall needed)
+  app.get('/downloads/web-bundle.zip', (_req, res) => {
+    const bundlePath = path.resolve(process.cwd(), 'ota', 'web-bundle.zip');
+    if (!fs.existsSync(bundlePath)) {
+      return res.status(404).json({
+        success: false,
+        message: 'OTA web bundle is not available on this build.',
+      });
+    }
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="web-bundle.zip"');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.sendFile(bundlePath);
   });
 
   // Unified Single-Server Hosting: serve separate Admin Panel bundle at /admin/ and Viewer App at /

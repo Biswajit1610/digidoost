@@ -50,6 +50,7 @@ import { BrandLogo } from '../components/ui/BrandLogo';
 import { QuickVoicePaFab } from '../components/companion/QuickVoicePaFab';
 import { QuickSideDock } from '../components/companion/QuickSideDock';
 import { ANDROID_APK_URL, ANDROID_APK_VERSION, InstallAppPrompt } from '../components/ui/InstallAppPrompt';
+import { AppUpdateBanner } from '../components/ui/AppUpdateBanner';
 import { MobileSetupModal, shouldAutoShowMobileSetup } from '../components/mobile/MobileAccessPanel';
 import { useMobileCapabilities } from '../hooks/useMobileCapabilities';
 import { isNativeApp } from '../utils/nativeBridge';
@@ -487,7 +488,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col pb-24 lg:pb-6">
-        <header className="app-rail sticky top-0 z-30 border-b px-3 py-2.5 sm:px-6 sm:py-3">
+        <header className="app-rail pt-safe sticky top-0 z-30 border-b px-3 py-2.5 sm:px-6 sm:py-3">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 lg:hidden">
               <button
@@ -688,6 +689,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 overflow-x-clip px-3.5 py-4 sm:p-6 lg:pr-16">
+          <AppUpdateBanner />
           {!caps.isStandalone && (
             <InstallAppPrompt variant="banner" sessionDismissKey="dd_install_dismissed" />
           )}

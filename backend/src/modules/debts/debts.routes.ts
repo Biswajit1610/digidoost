@@ -14,20 +14,23 @@ import * as debtsService from './debts.service';
 const router = Router();
 router.use(requireAuth);
 
+const emptyToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
+
 const contactSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  phone: z.string().max(32).nullable().optional(),
-  whatsappNumber: z.string().max(32).nullable().optional(),
-  upiId: z.string().max(120).nullable().optional(),
-  email: z.string().email().max(255).nullable().optional(),
-  relationship: z.string().max(64).nullable().optional(),
-  notes: z.string().max(1000).nullable().optional(),
+  phone: z.preprocess(emptyToNull, z.string().trim().max(32).nullable().optional()),
+  whatsappNumber: z.preprocess(emptyToNull, z.string().trim().max(32).nullable().optional()),
+  upiId: z.preprocess(emptyToNull, z.string().trim().max(120).nullable().optional()),
+  email: z.preprocess(emptyToNull, z.string().trim().email().max(255).nullable().optional()),
+  relationship: z.preprocess(emptyToNull, z.string().trim().max(64).nullable().optional()),
+  notes: z.preprocess(emptyToNull, z.string().max(1000).nullable().optional()),
 });
 
 const importVcfSchema = z.object({
-  vcfContent: z.string().min(10).max(1_000_000),
+  vcfContent: z.string().min(10).max(8_000_000),
   circleGroup: z.string().trim().min(1).max(64).optional(),
   contactFrequencyDays: z.number().int().min(1).max(365).optional(),
+  overwriteGroup: z.boolean().optional().default(false),
 });
 
 const createDebtSchema = z.object({
@@ -99,30 +102,39 @@ router.post(
   validateRequest({ body: importVcfSchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
+    const userId = req.user.id;
     const parsed = debtsService.parseVCardContacts(req.body.vcfContent);
     const targetGroup = req.body.circleGroup?.trim().toUpperCase() || 'FRIEND';
     const targetFreq = req.body.contactFrequencyDays || 15;
+    const overwriteGroup = Boolean(req.body.overwriteGroup);
     let importedCount = 0;
 
-    for (const c of parsed) {
-      await prisma.contact.upsert({
-        where: { userId_name: { userId: req.user.id, name: c.name } },
-        update: {
-          ...(c.phone ? { phone: c.phone, whatsappNumber: c.phone } : {}),
-          ...(c.email ? { email: c.email } : {}),
-        },
-        create: {
-          userId: req.user.id,
-          name: c.name,
-          phone: c.phone ?? null,
-          whatsappNumber: c.phone ?? null,
-          email: c.email ?? null,
-          circleGroup: targetGroup,
-          contactFrequencyDays: targetFreq,
-          lastContactedAt: null,
-        },
-      });
-      importedCount++;
+    const BATCH_SIZE = 20;
+    for (let i = 0; i < parsed.length; i += BATCH_SIZE) {
+      const batch = parsed.slice(i, i + BATCH_SIZE);
+      await Promise.all(
+        batch.map((c) =>
+          prisma.contact.upsert({
+            where: { userId_name: { userId, name: c.name } },
+            update: {
+              ...(c.phone ? { phone: c.phone, whatsappNumber: c.phone } : {}),
+              ...(c.email ? { email: c.email } : {}),
+              ...(overwriteGroup ? { circleGroup: targetGroup, contactFrequencyDays: targetFreq } : {}),
+            },
+            create: {
+              userId,
+              name: c.name,
+              phone: c.phone ?? null,
+              whatsappNumber: c.phone ?? null,
+              email: c.email ?? null,
+              circleGroup: targetGroup,
+              contactFrequencyDays: targetFreq,
+              lastContactedAt: null,
+            },
+          })
+        )
+      );
+      importedCount += batch.length;
     }
 
     res.json({ success: true, data: { importedCount } });

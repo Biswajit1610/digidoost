@@ -1,10 +1,40 @@
-import { defineConfig } from 'vite';
+import { defineConfig, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const BUILD_STAMP = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 12);
+const APP_NATIVE_VERSION_NAME = '1.4';
+const APP_WEB_VERSION = process.env.VITE_WEB_VERSION || `${APP_NATIVE_VERSION_NAME}.${BUILD_STAMP}`;
+
+function emitWebVersionPlugin(): Plugin {
+  return {
+    name: 'digidoost-web-version',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'web-version.json',
+        source: JSON.stringify(
+          {
+            appVersion: APP_NATIVE_VERSION_NAME,
+            webVersion: APP_WEB_VERSION,
+            builtAt: new Date().toISOString(),
+          },
+          null,
+          2
+        ),
+      });
+    },
+  };
+}
+
 export default defineConfig({
+  define: {
+    __APP_WEB_VERSION__: JSON.stringify(APP_WEB_VERSION),
+    __APP_NATIVE_VERSION_NAME__: JSON.stringify(APP_NATIVE_VERSION_NAME),
+  },
   plugins: [
     react(),
+    emitWebVersionPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       // globPatterns below covers all icons, favicon, and offline.html cleanly without duplicates
@@ -51,7 +81,14 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         globIgnores: ['**/icons/og-image.png'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/admin(\/|$)/, /^\/downloads\//, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
+        navigateFallbackDenylist: [
+          /^\/api\//,
+          /^\/admin(\/|$)/,
+          /^\/downloads\//,
+          /^\/web-version\.json$/,
+          /^\/sitemap\.xml$/,
+          /^\/robots\.txt$/,
+        ],
         runtimeCaching: [
           {
             urlPattern: /^\/api\//,

@@ -235,18 +235,47 @@ export async function getDebtSummaryAndLedger(userId: string) {
   };
 }
 
+function decodeQuotedPrintable(input: string): string {
+  const bytes: number[] = [];
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === '=' && i + 2 < input.length && /^[0-9A-Fa-f]{2}$/.test(input.slice(i + 1, i + 3))) {
+      bytes.push(parseInt(input.slice(i + 1, i + 3), 16));
+      i += 2;
+    } else {
+      const encoded = Buffer.from(ch, 'utf8');
+      for (const b of encoded) bytes.push(b);
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
+function readVCardValue(line: string): string {
+  const colonIdx = line.indexOf(':');
+  if (colonIdx < 0) return '';
+  const header = line.slice(0, colonIdx);
+  const rawVal = line.slice(colonIdx + 1);
+  if (/QUOTED-PRINTABLE/i.test(header)) {
+    return decodeQuotedPrintable(rawVal).trim();
+  }
+  return rawVal.replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\n/gi, ' ').trim();
+}
+
 export function parseVCardContacts(vcfContent: string): Array<{
   name: string;
   phone?: string;
   email?: string;
 }> {
   const cards = vcfContent.split(/BEGIN:VCARD/i).slice(1);
-  const results: Array<{ name: string; phone?: string; email?: string }> = [];
+  const byName = new Map<string, { name: string; phone?: string; email?: string }>();
 
   for (const card of cards) {
     const endIdx = card.search(/END:VCARD/i);
     const body = endIdx >= 0 ? card.slice(0, endIdx) : card;
-    const unfolded = body.replace(/\r?\n[ \t]/g, '');
+    // Handle both RFC line folding and QUOTED-PRINTABLE soft line breaks (= at EOL)
+    const unfolded = body
+      .replace(/=\r?\n/g, '')
+      .replace(/\r?\n[ \t]/g, '');
     const lines = unfolded.split(/\r?\n/);
 
     let fnName = '';
@@ -255,29 +284,36 @@ export function parseVCardContacts(vcfContent: string): Array<{
     let email = '';
 
     for (const line of lines) {
+      if (/^(PHOTO|LOGO|SOUND|KEY)[;:]/i.test(line)) continue;
       if (/^FN[;:]/i.test(line)) {
-        fnName = line.split(':').slice(1).join(':').trim();
+        const val = readVCardValue(line).replace(/\s+/g, ' ').trim();
+        if (val) fnName = val;
       } else if (/^N[;:]/i.test(line) && !nFallback) {
-        const parts = line.split(':').slice(1).join(':').split(';').filter(Boolean);
-        nFallback = parts.reverse().join(' ').trim();
+        const val = readVCardValue(line);
+        const parts = val.split(';').map((s) => s.trim()).filter(Boolean);
+        nFallback = parts.reverse().join(' ').replace(/\s+/g, ' ').trim();
       } else if (/^TEL[;:]/i.test(line) && !phone) {
-        const raw = line.split(':').slice(1).join(':').replace(/[^\d+]/g, '');
-        if (raw.length >= 6) phone = raw;
+        const raw = readVCardValue(line).replace(/[^\d+]/g, '');
+        if (raw.length >= 5) phone = raw.slice(0, 32);
       } else if (/^EMAIL[;:]/i.test(line) && !email) {
-        const raw = line.split(':').slice(1).join(':').trim();
-        if (raw.includes('@')) email = raw;
+        const raw = readVCardValue(line);
+        if (raw.includes('@')) email = raw.slice(0, 255);
       }
     }
 
-    const finalName = (fnName || nFallback).trim();
-    if (finalName && (phone || email)) {
-      results.push({
-        name: finalName.slice(0, 120),
-        phone: phone ? phone.slice(0, 32) : undefined,
-        email: email ? email.slice(0, 255) : undefined,
+    const finalName = (fnName || nFallback || phone).replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!finalName || (!phone && !email && !fnName && !nFallback)) continue;
+
+    const key = finalName.toLowerCase();
+    const prev = byName.get(key);
+    if (!prev || (!prev.phone && phone)) {
+      byName.set(key, {
+        name: finalName,
+        phone: phone || prev?.phone || undefined,
+        email: email || prev?.email || undefined,
       });
     }
   }
 
-  return results.slice(0, 500);
+  return Array.from(byName.values()).slice(0, 5000);
 }

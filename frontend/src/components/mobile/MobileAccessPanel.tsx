@@ -53,6 +53,7 @@ import {
 import { useMobileCapabilities } from '../../hooks/useMobileCapabilities';
 import { Badge, Modal } from '../ui/Primitives';
 import { ANDROID_APK_URL, ANDROID_APK_VERSION, InstallAppPrompt } from '../ui/InstallAppPrompt';
+import { CheckForUpdatesRow } from '../ui/AppUpdateBanner';
 
 type PermState = 'granted' | 'prompt' | 'denied' | 'unsupported';
 
@@ -625,6 +626,8 @@ export function MobileAccessPanel({ compact = false }: { compact?: boolean }) {
       )}
 
       <InstallAppPrompt variant="card" showApk={false} />
+
+      <CheckForUpdatesRow />
 
       <button type="button" onClick={() => void handleEnableBundle()} className="ui-btn-primary h-10 w-full text-xs">
         <BellRing className="h-4 w-4" />{' '}

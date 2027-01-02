@@ -64,19 +64,21 @@ const circleGroupUpdateSchema = z.object({
   defaultFrequencyDays: z.number().int().min(1).max(365).optional(),
 });
 
+const emptyToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
+
 const circleContactSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  phone: z.string().max(32).nullable().optional(),
-  whatsappNumber: z.string().max(32).nullable().optional(),
-  upiId: z.string().max(120).nullable().optional(),
-  email: z.string().email().max(255).nullable().optional(),
-  relationship: z.string().max(64).nullable().optional(),
+  phone: z.preprocess(emptyToNull, z.string().trim().max(32).nullable().optional()),
+  whatsappNumber: z.preprocess(emptyToNull, z.string().trim().max(32).nullable().optional()),
+  upiId: z.preprocess(emptyToNull, z.string().trim().max(120).nullable().optional()),
+  email: z.preprocess(emptyToNull, z.string().trim().email().max(255).nullable().optional()),
+  relationship: z.preprocess(emptyToNull, z.string().trim().max(64).nullable().optional()),
   circleGroup: z.string().trim().min(1).max(64).default('FRIEND'),
-  birthday: z.string().regex(/^\d{2}-\d{2}$|^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  anniversary: z.string().regex(/^\d{2}-\d{2}$|^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  birthday: z.preprocess(emptyToNull, z.string().regex(/^\d{2}-\d{2}$|^\d{4}-\d{2}-\d{2}$/).nullable().optional()),
+  anniversary: z.preprocess(emptyToNull, z.string().regex(/^\d{2}-\d{2}$|^\d{4}-\d{2}-\d{2}$/).nullable().optional()),
   contactFrequencyDays: z.number().int().min(1).max(365).optional(),
   lastContactedAt: z.string().datetime().nullable().optional(),
-  notes: z.string().max(1000).nullable().optional(),
+  notes: z.preprocess(emptyToNull, z.string().max(1000).nullable().optional()),
 });
 
 const circleContactPatchSchema = circleContactSchema.partial();
@@ -95,12 +97,13 @@ const logInteractionSchema = z.object({
 
 const bulkContactsSchema = z.object({
   circleGroup: z.string().trim().min(1).max(64).default('FRIEND'),
+  overwriteGroup: z.boolean().optional().default(false),
   items: z
     .array(
       z.object({
-        name: z.string().trim().min(1).max(120),
-        phone: z.string().max(32).nullable().optional(),
-        email: z.string().max(255).nullable().optional(),
+        name: z.preprocess((v) => (v == null ? '' : String(v)), z.string().max(500)).optional().default(''),
+        phone: z.preprocess((v) => (v == null ? null : String(v)), z.string().max(200).nullable()).optional(),
+        email: z.preprocess((v) => (v == null ? null : String(v)), z.string().max(500).nullable()).optional(),
       })
     )
     .min(1)
@@ -108,8 +111,9 @@ const bulkContactsSchema = z.object({
 });
 
 const assignGroupMembersSchema = z.object({
-  contactIds: z.array(z.string().uuid()).max(1000),
+  contactIds: z.array(z.string().uuid()).max(5000),
   applyGroupFrequency: z.boolean().default(true),
+  syncMembers: z.boolean().default(true),
 });
 
 function daysUntilNextMonthDay(mmddOrIso: string | null | undefined, tz: string): number | null {
@@ -664,47 +668,78 @@ router.post(
   validateRequest({ body: bulkContactsSchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
-    const groups = await ensureUserCircleGroups(req.user.id);
+    const userId = req.user.id;
+    const groups = await ensureUserCircleGroups(userId);
     const code = normalizeCircleGroupCode(req.body.circleGroup);
     const matchedGroup = groups.find((g) => g.code === code) || groups.find((g) => g.code === req.body.circleGroup);
     const targetCode = matchedGroup?.code || code;
     const freqDays = matchedGroup?.defaultFrequencyDays ?? 15;
+    const overwriteGroup = Boolean(req.body.overwriteGroup);
+
+    const sanitizePhone = (raw: string | null | undefined): string | null => {
+      if (!raw) return null;
+      const cleaned = raw.replace(/[^\d+\s()-]/g, '').replace(/\s+/g, ' ').trim();
+      if (!cleaned) return null;
+      if (cleaned.length <= 32) return cleaned;
+      const compact = cleaned.replace(/[^\d+]/g, '').slice(0, 32);
+      return compact || null;
+    };
 
     const deduped = new Map<string, { name: string; phone: string | null; email: string | null }>();
+    let skippedCount = 0;
+
     for (const raw of req.body.items) {
-      const cleanName = raw.name.trim();
-      if (!cleanName) continue;
-      deduped.set(cleanName.toLowerCase(), {
-        name: cleanName,
-        phone: raw.phone?.trim() || null,
-        email: raw.email?.trim() || null,
-      });
+      const cleanPhone = sanitizePhone(raw.phone);
+      const rawName = (raw.name || '').replace(/\s+/g, ' ').trim();
+      const cleanName = (rawName || cleanPhone || '').slice(0, 120);
+      if (!cleanName) {
+        skippedCount += 1;
+        continue;
+      }
+      const rawEmail = (raw.email || '').trim();
+      const cleanEmail = rawEmail && rawEmail.includes('@') && rawEmail.length <= 255 ? rawEmail : null;
+      const key = cleanName.toLowerCase();
+      const prev = deduped.get(key);
+      if (!prev || (!prev.phone && cleanPhone)) {
+        deduped.set(key, {
+          name: cleanName,
+          phone: cleanPhone || prev?.phone || null,
+          email: cleanEmail || prev?.email || null,
+        });
+      }
     }
 
-    let importedCount = 0;
     const entries = Array.from(deduped.values());
-    for (const entry of entries) {
-      await prisma.contact.upsert({
-        where: { userId_name: { userId: req.user.id, name: entry.name } },
-        update: {
-          ...(entry.phone ? { phone: entry.phone, whatsappNumber: entry.phone } : {}),
-          ...(entry.email ? { email: entry.email } : {}),
-        },
-        create: {
-          userId: req.user.id,
-          name: entry.name,
-          phone: entry.phone,
-          whatsappNumber: entry.phone,
-          email: entry.email,
-          circleGroup: targetCode,
-          contactFrequencyDays: freqDays,
-          lastContactedAt: null,
-        },
-      });
-      importedCount += 1;
+    let importedCount = 0;
+    const BATCH_SIZE = 20;
+    for (let i = 0; i < entries.length; i += BATCH_SIZE) {
+      const batch = entries.slice(i, i + BATCH_SIZE);
+      await Promise.all(
+        batch.map((entry) =>
+          prisma.contact.upsert({
+            where: { userId_name: { userId, name: entry.name } },
+            update: {
+              ...(entry.phone ? { phone: entry.phone, whatsappNumber: entry.phone } : {}),
+              ...(entry.email ? { email: entry.email } : {}),
+              ...(overwriteGroup ? { circleGroup: targetCode, contactFrequencyDays: freqDays } : {}),
+            },
+            create: {
+              userId,
+              name: entry.name,
+              phone: entry.phone,
+              whatsappNumber: entry.phone,
+              email: entry.email,
+              circleGroup: targetCode,
+              contactFrequencyDays: freqDays,
+              lastContactedAt: null,
+            },
+          })
+        )
+      );
+      importedCount += batch.length;
     }
 
-    res.status(201).json({ success: true, data: { importedCount, circleGroup: targetCode } });
+    res.status(201).json({ success: true, data: { importedCount, skippedCount, circleGroup: targetCode } });
   })
 );
 
@@ -713,25 +748,66 @@ router.post(
   validateRequest({ body: assignGroupMembersSchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
+    const userId = req.user.id;
     const key = paramStr(req, 'code');
-    const groups = await ensureUserCircleGroups(req.user.id);
+    const groups = await ensureUserCircleGroups(userId);
     const group = groups.find((g) => g.code === key || g.id === key);
     if (!group) throw new NotFoundError('Group not found');
 
-    if (req.body.contactIds.length === 0) {
-      res.json({ success: true, data: { updatedCount: 0, group } });
-      return;
-    }
+    const selectedIds: string[] = Array.from(new Set((req.body.contactIds as string[]).map((id) => String(id))));
 
-    const result = await prisma.contact.updateMany({
-      where: { userId: req.user.id, id: { in: req.body.contactIds } },
-      data: {
-        circleGroup: group.code,
-        ...(req.body.applyGroupFrequency ? { contactFrequencyDays: group.defaultFrequencyDays } : {}),
-      },
+    const stats = await prisma.$transaction(async (tx) => {
+      let addedCount = 0;
+      let removedCount = 0;
+
+      if (selectedIds.length > 0) {
+        const added = await tx.contact.updateMany({
+          where: { userId, id: { in: selectedIds }, circleGroup: { not: group.code } },
+          data: {
+            circleGroup: group.code,
+            ...(req.body.applyGroupFrequency ? { contactFrequencyDays: group.defaultFrequencyDays } : {}),
+          },
+        });
+        addedCount = added.count;
+
+        if (req.body.applyGroupFrequency) {
+          await tx.contact.updateMany({
+            where: { userId, id: { in: selectedIds }, circleGroup: group.code },
+            data: { contactFrequencyDays: group.defaultFrequencyDays },
+          });
+        }
+      }
+
+      // Move unchecked contacts out of THIS group into OTHERS without touching any other group
+      if (req.body.syncMembers && group.code !== 'OTHERS') {
+        const removed = await tx.contact.updateMany({
+          where: {
+            userId,
+            circleGroup: group.code,
+            ...(selectedIds.length > 0 ? { id: { notIn: selectedIds } } : {}),
+          },
+          data: { circleGroup: 'OTHERS' },
+        });
+        removedCount = removed.count;
+      }
+
+      const totalInGroup = await tx.contact.count({
+        where: { userId, circleGroup: group.code },
+      });
+
+      return { addedCount, removedCount, totalInGroup };
     });
 
-    res.json({ success: true, data: { updatedCount: result.count, group } });
+    res.json({
+      success: true,
+      data: {
+        updatedCount: stats.addedCount,
+        addedCount: stats.addedCount,
+        removedCount: stats.removedCount,
+        totalInGroup: stats.totalInGroup,
+        group,
+      },
+    });
   })
 );
 

@@ -39,6 +39,7 @@ import {
   useMobileCapabilities,
 } from '../../hooks/useMobileCapabilities';
 import { trackContactInteraction } from '../../utils/contactTracker';
+import { chunkArray, dedupeBulkContacts, stripVcfPhotos } from '../../utils/vcfUtils';
 import { WhatsappTemplateItem } from '../../types';
 
 interface ContactRow {
@@ -220,35 +221,44 @@ export function MobileHubPage() {
 
   const handlePickAndroidContacts = async () => {
     setErrorMsg(null);
-    const picked = await caps.pickPhoneContacts(true);
-    if (picked.length === 0) {
-      setErrorMsg(
-        caps.supportsContactsPicker
-          ? 'No contact selected (if blocked on Android, allow Contacts permission in Phone Settings or upload .vcf).'
-          : 'Contact Picker is unavailable on desktop browsers; please use the ".vcf Phonebook Upload" button.'
-      );
-      return;
+    try {
+      const picked = await caps.pickPhoneContacts(true);
+      const cleaned = dedupeBulkContacts(picked);
+      if (cleaned.length === 0) {
+        setErrorMsg(
+          caps.supportsContactsPicker
+            ? 'No contact selected (if blocked on Android, allow Contacts permission in Phone Settings or upload .vcf).'
+            : 'Contact Picker is unavailable on desktop browsers; please use the ".vcf Phonebook Upload" button.'
+        );
+        return;
+      }
+      let importedCount = 0;
+      for (const batch of chunkArray(cleaned, 200)) {
+        const res = await api.post('/circle/contacts/bulk', {
+          circleGroup: 'FRIEND',
+          items: batch,
+        });
+        importedCount += Number(res.data?.data?.importedCount ?? batch.length);
+      }
+      qc.invalidateQueries({ queryKey: ['mobile-contacts'] });
+      qc.invalidateQueries({ queryKey: ['circle-crm'] });
+      qc.invalidateQueries({ queryKey: ['debts-ledger'] });
+      qc.invalidateQueries({ queryKey: ['pa-briefing'] });
+      qc.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      setStatusMsg(`Imported ${importedCount} contact(s) from your phonebook!`);
+      setContactName(cleaned[0].name);
+      setContactPhone(cleaned[0].phone || '');
+    } catch (err) {
+      setErrorMsg(extractApiError(err));
     }
-    const res = await api.post('/circle/contacts/bulk', {
-      circleGroup: 'FRIEND',
-      items: picked.map((p) => ({ name: p.name, phone: p.phone, email: p.email || null })),
-    });
-    const importedCount = res.data?.data?.importedCount ?? picked.length;
-    qc.invalidateQueries({ queryKey: ['mobile-contacts'] });
-    qc.invalidateQueries({ queryKey: ['circle-crm'] });
-    qc.invalidateQueries({ queryKey: ['debts-ledger'] });
-    qc.invalidateQueries({ queryKey: ['pa-briefing'] });
-    qc.invalidateQueries({ queryKey: ['dashboard-overview'] });
-    setStatusMsg(`Imported ${importedCount} contact(s) from your phonebook!`);
-    setContactName(picked[0].name);
-    setContactPhone(picked[0].phone);
   };
 
   const handleVcfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    importVcfMutation.mutate(text);
+    const raw = await file.text();
+    const cleaned = stripVcfPhotos(raw);
+    importVcfMutation.mutate(cleaned);
     e.target.value = '';
   };
 
