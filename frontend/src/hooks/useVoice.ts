@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import i18n from '../i18n';
-import { fetchWithAuth } from '../services/api';
+import { fetchWithAuth, getApiBaseUrl } from '../services/api';
 import {
   playBuiltinToneOnce,
   startSelectedAlarmLoop,
@@ -151,7 +151,7 @@ export function useVoice(options?: { lang?: string; rate?: number; pitch?: numbe
   const meterCtxRef = useRef<AudioContext | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
 
-  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+  const apiBase = getApiBaseUrl();
 
   const setVoiceGender = useCallback((g: VoiceGender) => {
     setVoiceGenderState(g);

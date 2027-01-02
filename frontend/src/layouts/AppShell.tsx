@@ -727,7 +727,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
           ))}
-          {children}
+          <div key={location.pathname} className="dd-page-enter space-y-4">
+            {children}
+          </div>
         </main>
       </div>
 

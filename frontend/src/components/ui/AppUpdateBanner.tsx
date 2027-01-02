@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Download, RefreshCw, Sparkles, X } from 'lucide-react';
+import { getApiOrigin } from '../../services/api';
 import {
   getNativeAppVersion,
   isNativeApp,
@@ -27,16 +28,10 @@ interface ServerAppVersionPayload {
   forceUpdate?: boolean;
 }
 
-const API_ORIGIN = (() => {
-  const configured = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-  if (/^https?:\/\//i.test(configured)) {
-    return configured.replace(/\/api\/v1\/?$/i, '');
-  }
-  return typeof window !== 'undefined' ? window.location.origin : 'https://digidoost.com';
-})();
+const API_ORIGIN = getApiOrigin();
 
 const CURRENT_WEB_VERSION =
-  typeof __APP_WEB_VERSION__ !== 'undefined' ? __APP_WEB_VERSION__ : '1.4.0';
+  typeof __APP_WEB_VERSION__ !== 'undefined' ? __APP_WEB_VERSION__ : '1.5.0';
 
 function toAbsoluteUrl(maybeRelative: string): string {
   if (/^https?:\/\//i.test(maybeRelative)) return maybeRelative;

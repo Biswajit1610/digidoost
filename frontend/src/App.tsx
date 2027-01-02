@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
@@ -13,25 +13,61 @@ import {
   ResetPasswordPage,
   VerifyEmailPage,
 } from './features/auth/AuthPages';
-import { OnboardingPage } from './features/onboarding/OnboardingPage';
-import { DashboardPage } from './features/dashboard/DashboardPage';
-import { ChatPage } from './features/chat/ChatPage';
-import { RemindersPage } from './features/reminders/RemindersPage';
-import { TasksPage } from './features/tasks/TasksPage';
-import { CalendarPage } from './features/tasks/CalendarPage';
-import { FinancePage } from './features/finance/FinancePage';
-import { DebtsPage } from './features/debts/DebtsPage';
-import { RoutinesPage } from './features/routines/RoutinesPage';
-import { MedicinesPage } from './features/medicines/MedicinesPage';
-import { NotesMemoryPage } from './features/notes/NotesMemoryPage';
-import { MobileHubPage } from './features/mobile/MobileHubPage';
-import { SettingsPage } from './features/settings/SettingsPage';
-import { FamilyCarePage } from './features/family/FamilyCarePage';
-import { CareTapPage } from './features/family/CareTapPage';
-import { CirclePage } from './features/circle/CirclePage';
-import { WellnessPage } from './features/wellness/WellnessPage';
 import { BrandLogo } from './components/ui/BrandLogo';
+import { PageSkeleton } from './components/ui/PageLoader';
 import { bindNativeBackButton, ensureNativeAlarmPermissions, isNativeApp } from './utils/nativeBridge';
+
+const OnboardingPage = React.lazy(() =>
+  import('./features/onboarding/OnboardingPage').then((m) => ({ default: m.OnboardingPage }))
+);
+const DashboardPage = React.lazy(() =>
+  import('./features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const ChatPage = React.lazy(() =>
+  import('./features/chat/ChatPage').then((m) => ({ default: m.ChatPage }))
+);
+const RemindersPage = React.lazy(() =>
+  import('./features/reminders/RemindersPage').then((m) => ({ default: m.RemindersPage }))
+);
+const TasksPage = React.lazy(() =>
+  import('./features/tasks/TasksPage').then((m) => ({ default: m.TasksPage }))
+);
+const CalendarPage = React.lazy(() =>
+  import('./features/tasks/CalendarPage').then((m) => ({ default: m.CalendarPage }))
+);
+const FinancePage = React.lazy(() =>
+  import('./features/finance/FinancePage').then((m) => ({ default: m.FinancePage }))
+);
+const DebtsPage = React.lazy(() =>
+  import('./features/debts/DebtsPage').then((m) => ({ default: m.DebtsPage }))
+);
+const RoutinesPage = React.lazy(() =>
+  import('./features/routines/RoutinesPage').then((m) => ({ default: m.RoutinesPage }))
+);
+const MedicinesPage = React.lazy(() =>
+  import('./features/medicines/MedicinesPage').then((m) => ({ default: m.MedicinesPage }))
+);
+const NotesMemoryPage = React.lazy(() =>
+  import('./features/notes/NotesMemoryPage').then((m) => ({ default: m.NotesMemoryPage }))
+);
+const MobileHubPage = React.lazy(() =>
+  import('./features/mobile/MobileHubPage').then((m) => ({ default: m.MobileHubPage }))
+);
+const SettingsPage = React.lazy(() =>
+  import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const FamilyCarePage = React.lazy(() =>
+  import('./features/family/FamilyCarePage').then((m) => ({ default: m.FamilyCarePage }))
+);
+const CareTapPage = React.lazy(() =>
+  import('./features/family/CareTapPage').then((m) => ({ default: m.CareTapPage }))
+);
+const CirclePage = React.lazy(() =>
+  import('./features/circle/CirclePage').then((m) => ({ default: m.CirclePage }))
+);
+const WellnessPage = React.lazy(() =>
+  import('./features/wellness/WellnessPage').then((m) => ({ default: m.WellnessPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -76,7 +112,9 @@ function ProtectedAppPage({
   return (
     <ProtectedRoute>
       <AppShell>
-        {requiredFeature ? <FeatureGate feature={requiredFeature}>{children}</FeatureGate> : children}
+        <Suspense fallback={<PageSkeleton />}>
+          {requiredFeature ? <FeatureGate feature={requiredFeature}>{children}</FeatureGate> : children}
+        </Suspense>
       </AppShell>
     </ProtectedRoute>
   );
@@ -153,13 +191,22 @@ export function App() {
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
                   <Route path="/verify-email" element={<VerifyEmailPage />} />
-                  <Route path="/care-tap/:token" element={<CareTapPage />} />
+                  <Route
+                    path="/care-tap/:token"
+                    element={
+                      <Suspense fallback={<div className="app-backdrop min-h-screen p-6"><PageSkeleton /></div>}>
+                        <CareTapPage />
+                      </Suspense>
+                    }
+                  />
 
                   <Route
                     path="/onboarding"
                     element={
                       <ProtectedRoute>
-                        <OnboardingPage />
+                        <Suspense fallback={<div className="app-backdrop min-h-screen p-6"><PageSkeleton /></div>}>
+                          <OnboardingPage />
+                        </Suspense>
                       </ProtectedRoute>
                     }
                   />

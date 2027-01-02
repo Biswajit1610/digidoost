@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api, extractApiError } from '../../services/api';
 import { useAuth } from '../../app/AuthContext';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { unlockAlarmAudio, useVoice } from '../../hooks/useVoice';
 import { formatDateTime, toLocalDateTimeInputValue } from '../../utils/format';
 import { AppCard, Badge, EmptyState, Modal } from '../../components/ui/Primitives';
@@ -73,6 +74,7 @@ export function NotesMemoryPage({ defaultTab = 'notes' }: { defaultTab?: 'notes'
   }, [defaultTab, searchParams]);
 
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [diaryPersonFilter, setDiaryPersonFilter] = useState('ALL');
   const [diaryDateFilter, setDiaryDateFilter] = useState('');
   const [noteModalOpen, setNoteModalOpen] = useState(false);
@@ -105,9 +107,10 @@ export function NotesMemoryPage({ defaultTab = 'notes' }: { defaultTab?: 'notes'
   });
   const [memForm, setMemForm] = useState({ category: 'PREFERENCE', key: '', content: '', importance: 4 });
 
-  const { data: notes = [] } = useQuery({
-    queryKey: ['notes', search],
-    queryFn: async () => (await api.get('/notes', { params: search ? { q: search } : {} })).data.data.items as NoteItem[],
+  const { data: notes = [], isFetching: notesFetching } = useQuery({
+    queryKey: ['notes', debouncedSearch],
+    queryFn: async () =>
+      (await api.get('/notes', { params: debouncedSearch ? { q: debouncedSearch } : {} })).data.data.items as NoteItem[],
   });
 
   const { data: contacts = [] } = useQuery({
@@ -116,9 +119,9 @@ export function NotesMemoryPage({ defaultTab = 'notes' }: { defaultTab?: 'notes'
   });
 
   const { data: memories = [] } = useQuery({
-    queryKey: ['memories', search],
+    queryKey: ['memories', debouncedSearch],
     queryFn: async () =>
-      (await api.get('/memories', { params: { activeOnly: 'false', ...(search ? { q: search } : {}) } })).data.data.items as MemoryItem[],
+      (await api.get('/memories', { params: { activeOnly: 'false', ...(debouncedSearch ? { q: debouncedSearch } : {}) } })).data.data.items as MemoryItem[],
   });
 
   const diaryEntries = useMemo(() => {
@@ -428,6 +431,14 @@ export function NotesMemoryPage({ defaultTab = 'notes' }: { defaultTab?: 'notes'
       {notice && (
         <div className="flex items-center gap-2 rounded-xl bg-emerald-100 p-3 text-xs font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
           <BellRing className="h-4 w-4" /> {notice}
+        </div>
+      )}
+
+      {notesFetching && notes.length === 0 && (
+        <div className="space-y-2" aria-busy="true">
+          {[0, 1, 2].map((idx) => (
+            <div key={idx} className="app-card h-20 animate-pulse bg-slate-100/80 dark:bg-slate-900/60" />
+          ))}
         </div>
       )}
 

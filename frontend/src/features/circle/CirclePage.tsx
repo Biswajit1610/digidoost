@@ -36,6 +36,7 @@ import { useAuth } from '../../app/AuthContext';
 import { AppCard, Badge, EmptyState, Modal } from '../../components/ui/Primitives';
 import { AudioMemoCapture, AuthAudioPlayer } from '../../components/diary/AudioMemoRecorder';
 import { buildPhoneCallUrl, buildSmsUrl, buildWhatsAppUrl, useMobileCapabilities } from '../../hooks/useMobileCapabilities';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { unlockAlarmAudio, useVoice } from '../../hooks/useVoice';
 import { trackContactInteraction } from '../../utils/contactTracker';
 import { formatDateTime, toLocalDateTimeInputValue } from '../../utils/format';
@@ -146,6 +147,7 @@ export function CirclePage() {
   const [selectedGroup, setSelectedGroup] = useState<string>('ALL');
   const [filter, setFilter] = useState<'ALL' | 'CONNECTED' | 'NOT_CONNECTED' | 'UPCOMING'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebouncedValue(searchQuery, 200);
   const [expandedContactId, setExpandedContactId] = useState<string | null>(null);
 
   const [contactModal, setContactModal] = useState(false);
@@ -199,7 +201,7 @@ export function CirclePage() {
     alarmAt: toLocalDateTimeInputValue(Date.now() + 3600_000),
   });
 
-  const { data } = useQuery({
+  const { data, isLoading: circleLoading } = useQuery({
     queryKey: ['circle-crm'],
     queryFn: async () =>
       (await api.get('/circle')).data.data as {
@@ -475,6 +477,31 @@ export function CirclePage() {
 
   const markContactedMutation = useMutation({
     mutationFn: async (id: string) => api.post(`/circle/contacts/${id}/mark-contacted`),
+    onMutate: async (id: string) => {
+      await qc.cancelQueries({ queryKey: ['circle-crm'] });
+      const previous = qc.getQueryData(['circle-crm']);
+      qc.setQueryData(['circle-crm'], (old: Record<string, unknown> | undefined) => {
+        if (!old || !Array.isArray(old.contacts)) return old;
+        const contacts = (old.contacts as CircleContact[]).map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                isConnected: true,
+                isOverdueContact: false,
+                hasEverConnected: true,
+                daysSinceContact: 0,
+                daysRemaining: c.contactFrequencyDays,
+                lastContactedAt: new Date().toISOString(),
+              }
+            : c
+        );
+        return { ...old, contacts };
+      });
+      return { previous };
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.previous) qc.setQueryData(['circle-crm'], ctx.previous);
+    },
     onSuccess: async () => {
       setNotice(
         lang === 'bn'
@@ -684,7 +711,7 @@ export function CirclePage() {
     selectedGroup === 'ALL' ? allContacts : allContacts.filter((c) => c.circleGroup === selectedGroup);
 
   const contacts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return groupFilteredContacts.filter((c) => {
       const connected = Boolean(c.isConnected ?? !c.isOverdueContact);
       if (filter === 'CONNECTED' && !connected) return false;
@@ -703,7 +730,7 @@ export function CirclePage() {
         getGroupDisplayName(c.circleGroup, c.groupName).toLowerCase().includes(q)
       );
     });
-  }, [groupFilteredContacts, filter, searchQuery, lang]);
+  }, [groupFilteredContacts, filter, debouncedSearch, lang]);
 
   const groupConnectedCount = groupFilteredContacts.filter((c) => Boolean(c.isConnected ?? !c.isOverdueContact)).length;
   const groupNotConnectedCount = groupFilteredContacts.length - groupConnectedCount;
@@ -990,6 +1017,13 @@ export function CirclePage() {
 
       {/* WhatsApp-Style Compact Contact Rows (Single-Open Accordion) */}
       <div className="space-y-2">
+        {circleLoading && (
+          <div className="space-y-2" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="app-card h-16 animate-pulse bg-slate-100/80 dark:bg-slate-900/60" />
+            ))}
+          </div>
+        )}
         {contacts.map((c) => {
           const phone = c.whatsappNumber || c.phone;
           const isConnected = Boolean(c.isConnected ?? !c.isOverdueContact);
@@ -1241,7 +1275,7 @@ export function CirclePage() {
           );
         })}
 
-        {contacts.length === 0 && (
+        {!circleLoading && contacts.length === 0 && (
           <EmptyState
             icon={Users}
             title={t('circle.title')}

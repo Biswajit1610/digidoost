@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Eye, FileText, Image as ImageIcon } from 'lucide-react';
-import { fetchWithAuth } from '../../services/api';
+import { fetchWithAuth, getApiBaseUrl } from '../../services/api';
 import { Modal } from './Primitives';
 
 interface AuthAttachmentProps {
@@ -19,8 +19,7 @@ export function AuthAttachmentImage({ attachmentId, originalName = 'Receipt', mi
     let active = true;
     let objectUrl: string | null = null;
 
-    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-    fetchWithAuth(`${apiBase}/attachments/${attachmentId}/file`)
+    fetchWithAuth(`${getApiBaseUrl()}/attachments/${attachmentId}/file`)
       .then(async (res) => {
         if (!res.ok) return null;
         const blob = await res.blob();
@@ -68,6 +67,8 @@ export function AuthAttachmentImage({ attachmentId, originalName = 'Receipt', mi
               <img
                 src={blobUrl}
                 alt={originalName}
+                loading="lazy"
+                decoding="async"
                 className="max-h-[420px] w-full rounded-xl border border-slate-200 object-contain dark:border-slate-700"
               />
             )

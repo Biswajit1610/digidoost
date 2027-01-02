@@ -29,7 +29,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { api, extractApiError, fetchWithAuth } from '../../services/api';
+import { api, extractApiError, fetchWithAuth, getApiBaseUrl } from '../../services/api';
 import { useAuth } from '../../app/AuthContext';
 import { useSiteConfig } from '../../app/SiteConfigContext';
 import { AiOrb } from '../../components/companion/AiOrb';
@@ -72,7 +72,7 @@ export function ChatPage() {
   const adminProviders = aiStatus?.configured ? aiStatus.providers : [];
   const queryClient = useQueryClient();
   const tz = user?.preferences?.timezone || 'Asia/Kolkata';
-  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+  const apiBase = getApiBaseUrl();
 
   const [activeConvId, setActiveConvId] = useState<string | undefined>(undefined);
   const [localMessages, setLocalMessages] = useState<ChatMessageItem[]>([]);

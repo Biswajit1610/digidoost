@@ -175,7 +175,8 @@ export function SettingsPage() {
 
   const upgradePlanMutation = useMutation({
     mutationFn: async (planCode: string) => {
-      await api.post('/users/plan/upgrade', { planCode });
+      const idemKey = `upgrade-${planCode}-${Date.now().toString(36).slice(0, -1)}`;
+      await api.post('/users/plan/upgrade', { planCode }, { headers: { 'Idempotency-Key': idemKey } });
     },
     onSuccess: async () => {
       await refreshUser();
@@ -216,13 +217,19 @@ export function SettingsPage() {
   const submitPaymentMutation = useMutation({
     mutationFn: async () => {
       if (!payModalPlan) throw new Error('No plan selected');
-      await api.post('/users/plan/payment-request', {
-        planCode: payModalPlan.code,
-        couponCode: couponPreview?.valid ? couponPreview.code : null,
-        paymentMethod: 'UPI',
-        utrReference: utrReference.trim(),
-        attachmentId: proofAttachmentId,
-      });
+      const utrClean = utrReference.trim();
+      const idemKey = `pay-${payModalPlan.code}-${utrClean.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40)}`;
+      await api.post(
+        '/users/plan/payment-request',
+        {
+          planCode: payModalPlan.code,
+          couponCode: couponPreview?.valid ? couponPreview.code : null,
+          paymentMethod: 'UPI',
+          utrReference: utrClean,
+          attachmentId: proofAttachmentId,
+        },
+        { headers: { 'Idempotency-Key': idemKey } }
+      );
     },
     onSuccess: async () => {
       setPayModalPlan(null);

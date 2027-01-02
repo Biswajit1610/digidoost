@@ -151,8 +151,8 @@ router.get(
       apkSizeBytes = 0;
     }
 
-    const versionCode = Number(releaseMeta.versionCode) || 5;
-    const versionName = String(releaseMeta.versionName || otaMeta.appVersion || '1.4');
+    const versionCode = Number(releaseMeta.versionCode) || 6;
+    const versionName = String(releaseMeta.versionName || otaMeta.appVersion || '1.5');
     const webVersion = String(otaMeta.webVersion || `${versionName}.0`);
 
     res.json({
@@ -171,13 +171,13 @@ router.get(
         apkSizeBytes,
         releaseNotesEn:
           releaseMeta.releaseNotesEn ||
-          'Fixed phonebook import validation, accurate Family/Friend group checkboxes, and in-app auto-updates.',
+          'Fixed Android OTA login URL, added fast lazy loading, WebP assets, search debounce, payment idempotency, latency metrics & circuit breaker.',
         releaseNotesBn:
           releaseMeta.releaseNotesBn ||
-          'ফোনবুক ইমপোর্ট এরর ফিক্স, সঠিক Family/Friend সিলেকশন এবং অ্যাপের ভেতরেই অটো-আপডেট যুক্ত হয়েছে।',
+          'আপডেটের পর লগইন এরর ফিক্স করা হয়েছে, সাথে দ্রুত লোডিং (lazy load + WebP), সার্চ debounce, পেমেন্ট সেফটি ও স্পিড আপগ্রেড যোগ হয়েছে।',
         releaseNotesHi:
           releaseMeta.releaseNotesHi ||
-          'फोनबुक इम्पोर्ट फिक्स, सही Family/Friend ग्रुप सिलेक्शन और ऐप के अंदर ऑटो-अपडेट जोड़ा गया है।',
+          'अपडेट के बाद लॉगिन समस्या ठीक की गई, साथ में फास्ट लोडिंग (lazy load + WebP), सर्च डिबाउंस, पेमेंट सेफ्टी और स्पीड अपग्रेड जोड़े गए हैं।',
         forceUpdate: Boolean(releaseMeta.forceUpdate),
       },
     });

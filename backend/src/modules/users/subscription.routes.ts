@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../config/prisma';
 import { requireAuth } from '../../middleware/auth';
+import { withIdempotency } from '../../middleware/idempotency';
 import { validateRequest } from '../../middleware/validate';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../utils/errors';
@@ -48,6 +49,7 @@ router.get(
 
 router.post(
   '/payment-request',
+  withIdempotency('payment-request'),
   validateRequest({ body: paymentRequestSchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
@@ -66,6 +68,7 @@ router.post(
 
 router.post(
   '/upgrade',
+  withIdempotency('plan-upgrade'),
   validateRequest({ body: upgradeSchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
@@ -122,6 +125,7 @@ router.post(
 
 router.post(
   '/referrals/:partnerId/activate',
+  withIdempotency('partner-activate'),
   validateRequest({ body: upgradeSchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();

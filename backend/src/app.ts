@@ -10,6 +10,7 @@ import { env } from './config/env';
 import { prisma } from './config/prisma';
 import { openApiSpec } from './config/swagger';
 import { errorHandler } from './middleware/errorHandler';
+import { getLatencyStats, requestMetricsMiddleware } from './middleware/metrics';
 import { requireAuth } from './middleware/auth';
 import { generalApiLimiter } from './middleware/rateLimit';
 import { enforceWritableSubscription } from './middleware/subscriptionGuard';
@@ -80,6 +81,7 @@ export function createApp() {
 
   app.use(express.json({ limit: '10mb' }));
   app.use(cookieParser());
+  app.use(requestMetricsMiddleware);
   app.use('/api', generalApiLimiter);
 
   app.get('/api/v1/health', async (_req, res) => {
@@ -98,6 +100,7 @@ export function createApp() {
         database: mysqlOk ? 'mysql-connected' : 'mysql-unavailable',
         redis: isRedisAvailable() ? 'connected' : 'mysql-fallback-ticker',
         pythonAiEngine: pythonStatus.online ? 'connected' : 'standby',
+        latency: getLatencyStats(),
         timestamp: new Date().toISOString(),
       },
     });
@@ -196,9 +199,14 @@ export function createApp() {
             filePath.endsWith('sw.js') ||
             filePath.endsWith('registerSW.js') ||
             filePath.endsWith('index.html') ||
-            filePath.endsWith('manifest.webmanifest')
+            filePath.endsWith('manifest.webmanifest') ||
+            filePath.endsWith('web-version.json')
           ) {
             res.setHeader('Cache-Control', 'no-store');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (/\.(webp|png|svg|ico|woff2)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=604800');
           }
         },
       })

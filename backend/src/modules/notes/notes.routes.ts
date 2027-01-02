@@ -65,7 +65,7 @@ router.get(
   '/notes',
   asyncHandler(async (req, res) => {
     if (!req.user) throw new UnauthorizedError();
-    const { q, category, archived = 'false', date, contactId } = req.query as Record<string, string>;
+    const { q, category, archived = 'false', date, contactId, page, limit } = req.query as Record<string, string>;
     let dateFilter: Record<string, unknown> = {};
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
       const pref = await prisma.userPreference.findUnique({ where: { userId: req.user.id } });
@@ -78,29 +78,41 @@ router.get(
       };
     }
 
-    const items = await prisma.note.findMany({
-      where: {
-        userId: req.user.id,
-        isArchived: archived === 'true',
-        ...(category ? { category } : {}),
-        ...(contactId ? { contactId } : {}),
-        ...(q
-          ? {
-              OR: [
-                { title: { contains: q } },
-                { content: { contains: q } },
-                { contact: { name: { contains: q } } },
-              ],
-            }
-          : {}),
-        ...dateFilter,
-      },
-      include: {
-        contact: { select: { id: true, name: true, phone: true, whatsappNumber: true, circleGroup: true } },
-        attachment: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } },
-      },
-      orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }],
-    });
+    const where = {
+      userId: req.user.id,
+      isArchived: archived === 'true',
+      ...(category ? { category } : {}),
+      ...(contactId ? { contactId } : {}),
+      ...(q
+        ? {
+            OR: [
+              { title: { contains: q } },
+              { content: { contains: q } },
+              { contact: { name: { contains: q } } },
+            ],
+          }
+        : {}),
+      ...dateFilter,
+    };
+
+    const parsedPage = Math.max(1, parseInt(page || '1', 10) || 1);
+    const take = Math.min(500, Math.max(1, parseInt(limit || '200', 10) || 200));
+    const skip = page ? (parsedPage - 1) * take : 0;
+
+    const [items, total] = await Promise.all([
+      prisma.note.findMany({
+        where,
+        include: {
+          contact: { select: { id: true, name: true, phone: true, whatsappNumber: true, circleGroup: true } },
+          attachment: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } },
+        },
+        orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }],
+        skip,
+        take,
+      }),
+      prisma.note.count({ where }),
+    ]);
+
     res.json({
       success: true,
       data: {
@@ -108,6 +120,12 @@ router.get(
           ...n,
           attachment: n.attachment ? { ...n.attachment, url: `/api/v1/attachments/${n.attachment.id}/file` } : null,
         })),
+        pagination: {
+          page: parsedPage,
+          limit: take,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / take)),
+        },
       },
     });
   })

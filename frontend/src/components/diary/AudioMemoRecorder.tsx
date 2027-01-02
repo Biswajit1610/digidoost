@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Mic, Square, Trash2, Volume2 } from 'lucide-react';
-import { api, extractApiError, fetchWithAuth } from '../../services/api';
+import { api, extractApiError, fetchWithAuth, getApiBaseUrl } from '../../services/api';
 
 /**
  * Plays a stored private voice attachment cleanly using authenticated fetch + Object URL.
@@ -29,8 +29,7 @@ export function AuthAudioPlayer({
     setLoading(true);
     setErrMsg(null);
     try {
-      const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-      const res = await fetchWithAuth(`${apiBase}/attachments/${attachmentId}/file`);
+      const res = await fetchWithAuth(`${getApiBaseUrl()}/attachments/${attachmentId}/file`);
       if (!res.ok) throw new Error('Audio unavailable');
       const blob = await res.blob();
       const nextUrl = URL.createObjectURL(blob);

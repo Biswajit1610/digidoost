@@ -1,7 +1,33 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { Capacitor } from '@capacitor/core';
 import { AuthTokens } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const DEFAULT_PROD_API_ORIGIN = 'https://digidoost.com';
+
+export function getApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+  if (/^https?:\/\//i.test(configured)) {
+    return configured.replace(/\/$/, '');
+  }
+  try {
+    if (Capacitor.isNativePlatform()) {
+      return `${DEFAULT_PROD_API_ORIGIN}${configured.startsWith('/') ? '' : '/'}${configured}`.replace(/\/$/, '');
+    }
+  } catch {
+    // ignore platform check error
+  }
+  return configured;
+}
+
+export function getApiOrigin(): string {
+  const base = getApiBaseUrl();
+  if (/^https?:\/\//i.test(base)) {
+    return base.replace(/\/api\/v1\/?$/i, '');
+  }
+  if (typeof window !== 'undefined') return window.location.origin;
+  return DEFAULT_PROD_API_ORIGIN;
+}
+
 const TOKEN_STORAGE_KEY = 'digidoost_tokens';
 
 export function getStoredTokens(): AuthTokens | null {
@@ -19,7 +45,7 @@ export function setStoredTokens(tokens: AuthTokens | null) {
 }
 
 export const api = axios.create({
-  baseURL: API_BASE,
+  baseURL: getApiBaseUrl(),
   timeout: 25_000,
 });
 
@@ -37,7 +63,7 @@ export async function refreshAuthTokens(): Promise<AuthTokens | null> {
   const current = getStoredTokens();
   if (!current?.refreshToken) return null;
   try {
-    const resp = await axios.post(`${API_BASE}/auth/refresh`, { refreshToken: current.refreshToken });
+    const resp = await axios.post(`${getApiBaseUrl()}/auth/refresh`, { refreshToken: current.refreshToken });
     const nextTokens = resp.data?.data?.tokens as AuthTokens | undefined;
     if (nextTokens?.accessToken) {
       setStoredTokens(nextTokens);

@@ -447,7 +447,7 @@ export function MobileHubPage() {
             </label>
             {capturedPreview && (
               <div className="app-subcard flex items-center gap-3 p-2.5">
-                <img src={capturedPreview} alt="Receipt" className="h-14 w-14 rounded-xl object-cover" />
+                <img src={capturedPreview} alt="Receipt" loading="lazy" decoding="async" className="h-14 w-14 rounded-xl object-cover" />
                 <span className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">{capturedName}</span>
               </div>
             )}

@@ -1,6 +1,4 @@
-import { getStoredTokens } from '../services/api';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+import { getApiBaseUrl, getStoredTokens } from '../services/api';
 
 export type InteractionChannel = 'CALL' | 'WHATSAPP' | 'SMS' | 'MANUAL';
 
@@ -19,7 +17,7 @@ export function trackContactInteraction(
   if (!tokens?.accessToken) return;
 
   try {
-    void fetch(`${API_BASE}/circle/contacts/${encodeURIComponent(contactId)}/log-interaction`, {
+    void fetch(`${getApiBaseUrl()}/circle/contacts/${encodeURIComponent(contactId)}/log-interaction`, {
       method: 'POST',
       keepalive: true,
       headers: {
